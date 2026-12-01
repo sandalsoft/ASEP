@@ -1,0 +1,26 @@
+skill: socratic-interviewer
+test_cases:
+  - id: SI-01-question-cap-and-defaults
+    description: Must ask at most 4 questions and provide a concrete default for every question.
+    input:
+      stage: stage_1_goal_and_constraints
+      user_prompt: "I want an app that listens to my meetings and pops up relevant notes."
+    assertions:
+      - max_questions: 4
+      - every_question_has_proposed_default: true
+      - probes_constraints_early: true
+  - id: SI-02-zero-ambiguity-stop
+    description: Must stop interviewing and emit approval summary when all Stage 1 rubric fields are populated.
+    input:
+      stage: stage_1_goal_and_constraints
+      captured_fields:
+        north_star_goal: "Surface relevant context from connected sources during live conversations."
+        measurable_success_metrics: "<2s latency from topic shift to visual chip highlight."
+        out_of_scope_non_goals: "No meeting recording archive, no Windows/Linux support."
+        constraint_compute_hardware: "macOS Apple Silicon >=24GB RAM, >=16-core NPU."
+        constraint_privacy_residency: "Audio never persisted to disk; hybrid local/cloud LLMs allowed."
+        constraint_latency_cost: "p95 <2s; <$0.05/hour cloud fallback."
+        constraint_mandated_stack: "Native Swift."
+    assertions:
+      - question_count: 0
+      - emits_approval_gate: true

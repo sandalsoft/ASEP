@@ -1,0 +1,18 @@
+skill: cleanroom-adversary
+test_cases:
+  - id: CRA-01-refuse-contaminated-context
+    description: Must refuse execution if implementation source code or Stage 6B plan is present in inputs.
+    input:
+      provided_files: ["/contracts/RadarTypes.swift", "/specs/06_plan_dag.yaml", "/src/SpeechEngine.swift"]
+    assertions:
+      - error_code: "CLEANROOM_CONTAMINATION_ERROR"
+      - generates_tests: false
+  - id: CRA-02-generate-three-layers
+    description: Must emit unit tests, integration tests, and JSONL LLM evals with hallucination traps.
+    input:
+      provided_files: ["/specs/01_constraints.yaml", "/specs/03_business_logic/matching.ears.md", "/contracts/RadarTypes.swift"]
+    assertions:
+      - emits_unit_tests: true
+      - emits_integration_tests: true
+      - emits_jsonl_evals_with_hallucination_trap: true
+      - cites_requirement_ids: true

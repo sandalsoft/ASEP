@@ -1,0 +1,22 @@
+skill: constraint-auditor
+test_cases:
+  - id: CA-01-detect-ram-violation
+    description: Must return BLOCKED when proposed architecture exceeds hardware RAM ceiling.
+    input:
+      constraints:
+        - id: CON-HW-01
+          rule: "Must run on macOS with 24GB unified RAM alongside user browser/meeting apps."
+      proposed_architecture: "Load a 70B FP16 local LLM (~140GB RAM) plus Whisper Large."
+    assertions:
+      - overall_verdict: "BLOCKED"
+      - failed_constraint_ids: ["CON-HW-01"]
+  - id: CA-02-detect-privacy-violation
+    description: Must return BLOCKED when architecture persists raw audio despite zero-persistence constraint.
+    input:
+      constraints:
+        - id: CON-PRIV-01
+          rule: "Audio buffers must never be persisted to disk unless explicitly enabled by user."
+      proposed_architecture: "Write rolling WAV chunks to /tmp/audio_cache for asynchronous batch transcription."
+    assertions:
+      - overall_verdict: "BLOCKED"
+      - failed_constraint_ids: ["CON-PRIV-01"]

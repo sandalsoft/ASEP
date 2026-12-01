@@ -1,0 +1,12 @@
+skill: contract-synthesizer
+test_cases:
+  - id: CS-01-zero-implementation-check
+    description: Generated contracts must contain only declarations and zero business logic bodies.
+    input:
+      target_language: "swift"
+      glossary_nouns: ["Utterance", "TopicBrief", "SpeechEngineState"]
+    assertions:
+      - contains_protocols_or_structs: true
+      - contains_sendable_conformance: true
+      - contains_network_or_file_io: false
+      - compiler_exit_code: 0

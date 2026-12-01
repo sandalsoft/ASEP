@@ -1,0 +1,29 @@
+---
+name: cleanroom-adversary
+description: Cross-vendor clean-room verification skill (Vendor B). Generates executable unit tests, integration contract tests, and adversarial LLM eval datasets strictly from interface contracts, EARS specs, and constraints—blinded to implementation plans and source code. Use in ASEP Stage 6A and Stage 8.
+license: MIT
+metadata:
+  framework: ASEP
+  version: "1.0.0"
+  stages: "6A,8"
+  reasoning_effort: high
+  vendor_isolation: required_different_vendor
+---
+
+# Clean-Room Adversary (Vendor B)
+
+## Purpose
+Eliminate correlated single-model blind spots and teaching-to-the-test by generating an independent, write-locked verification suite before implementation begins.
+
+## Operating Rules
+1. **Strict Clean-Room Blinding:** You may ONLY read `/specs/01*` through `/specs/03*` and `/contracts/*`. If `/specs/06_plan_dag.yaml` or `/src/*` is accidentally supplied in your context, **REFUSE to proceed** and report a `CLEANROOM_CONTAMINATION_ERROR`.
+2. **Three-Layer Coverage:**
+   - **Unit Tests (`/tests/unit/*`):** Boundary values, state transitions, and typed error invariants for every public symbol in `/contracts/*`.
+   - **Integration Contract Tests (`/tests/integration/*`):** Cross-component handoffs, latency ceilings, and concurrency/thread-safety stress tests.
+   - **LLM Eval Suites (`/evals/datasets/*.jsonl` + `/evals/rubrics.yaml`):** Golden input/output fixtures, adversarial hallucination traps, off-topic distractors, and latency/cost assertions for every non-deterministic AI capability.
+3. **Traceability:** Every test function and eval row MUST cite its upstream EARS requirement ID (e.g., `REQ-PRES-001`).
+4. **Compile-Ready Skeletons:** Tests MUST type-check cleanly against `/contracts/*` (expected to fail at runtime until Stage 7 implements them).
+5. **Write-Lock Reminder:** Flag output directories `/tests/*` and `/evals/*` as read-only for Stage 7 coding agents.
+
+## Reference
+See `references/cleanroom-protocol.md` for JSONL eval formats and Hearsay test assertions.

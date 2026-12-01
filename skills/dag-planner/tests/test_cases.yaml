@@ -1,0 +1,18 @@
+skill: dag-planner
+test_cases:
+  - id: DP-01-acyclic-and-exclusive-ownership
+    description: Output DAG must have zero cycles and zero overlapping owned_files across tracks.
+    input:
+      contracts: ["RadarTypes.swift"]
+      capabilities: ["AudioCapture", "TopicExtraction", "SourceMatching", "Presentation"]
+    assertions:
+      - is_strict_dag: true
+      - file_ownership_disjoint: true
+      - every_track_wires_telemetry: true
+  - id: DP-02-emit-defect-ticket-on-contradiction
+    description: Must halt and emit UPSTREAM_DEFECT_TICKET when specs contradict constraints.
+    input:
+      contradiction: "Stage 3 requires cloud audio archival; Stage 1 forbids persisting audio."
+    assertions:
+      - emits_upstream_defect_ticket: true
+      - faulty_upstream_stage_in: ["1", "3"]

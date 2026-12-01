@@ -1,0 +1,18 @@
+tiers:
+  tier_1_autonomous:
+    modifiable_paths: ["/src/*", "/config/models.yaml", "package/lockfiles (patch/CVE)"]
+    immutable_paths: ["/specs/*", "/contracts/*", "/tests/*", "/evals/*"]
+    requires_human_approval: false
+    examples:
+      - "Local SLM-A is 80% slower than Local SLM-B at equal eval recall -> benchmark SLM-B, verify constraints, auto-swap."
+      - "Dependency CVE-2026-XXXX has compatible patch release -> bump, run locked tests, auto-merge."
+  tier_2_architecture_pr:
+    modifiable_paths: ["/specs/04_architecture.md", "/contracts/*"]
+    immutable_paths: ["/specs/01*", "/specs/02*", "/specs/03*"]
+    requires_human_approval: true
+    required_side_effect: "Re-run Vendor B cleanroom-adversary to update locked tests."
+  tier_3_product_insight:
+    modifiable_paths: []
+    immutable_paths: ["ALL"]
+    requires_human_approval: true
+    action: "Emit Read-Only Product Insight Brief for human review."

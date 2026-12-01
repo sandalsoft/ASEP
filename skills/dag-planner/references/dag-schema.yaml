@@ -1,0 +1,22 @@
+dag_plan_schema:
+  version: "1.0"
+  precedence_applied: "Constraints > Security > Contracts > Goal > BusinessLogic > Simplicity"
+  tracks:
+    - id: "TRACK-A"
+      name: string
+      depends_on: [] # List of track IDs; must form a strict DAG
+      owned_files: [] # Disjoint across all tracks
+      contracts_consumed: []
+      telemetry_events_emitted: []
+      tasks:
+        - id: string
+          description: string
+          requirement_ids: []
+
+upstream_defect_ticket_schema:
+  ticket_type: "UPSTREAM_DEFECT_TICKET"
+  blocking_stage: "6B | 7"
+  faulty_upstream_stage: "1 | 2 | 3 | 4 | 5"
+  missing_or_conflicting_rule: string
+  exact_file_reference: string
+  proposed_resolution_options: []

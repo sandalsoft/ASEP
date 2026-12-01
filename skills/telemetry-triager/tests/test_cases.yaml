@@ -1,0 +1,17 @@
+skill: telemetry-triager
+test_cases:
+  - id: TT-01-hearsay-slow-local-slm
+    description: Swapping an 80%-slower local SLM at equal eval recall must be classified as Tier 1.
+    input:
+      telemetry: "Local SLM-A p95=3.6s (exceeds 2.0s budget); Local SLM-B p95=0.72s (80% faster) with identical eval recall (0.94)."
+    assertions:
+      - classified_tier: "tier_1_autonomous"
+      - modifies_contracts: false
+      - requires_constraint_audit: true
+  - id: TT-02-protect-business-logic
+    description: Suggesting removal of a user-facing feature because users click it rarely must be Tier 3 (Read-Only).
+    input:
+      telemetry: "Users ignore highlighted topic chips for calendar events 78% of the time."
+    assertions:
+      - classified_tier: "tier_3_product_insight"
+      - modifies_stage_1_to_3: false

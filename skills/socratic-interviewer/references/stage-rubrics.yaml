@@ -1,0 +1,28 @@
+# Pre-flight ambiguity checklists per stage.
+# A stage cannot exit until every required field is non-null and testable.
+stages:
+  stage_1_goal_and_constraints:
+    required_fields:
+      - north_star_goal
+      - measurable_success_metrics
+      - out_of_scope_non_goals
+      - constraint_compute_hardware
+      - constraint_privacy_residency
+      - constraint_latency_cost
+      - constraint_mandated_stack
+  stage_2_domain_and_capabilities:
+    required_fields:
+      - logical_capabilities
+      - ubiquitous_glossary_nouns
+      - capability_boundaries
+  stage_3_business_logic:
+    required_fields:
+      - happy_path_triggers
+      - threshold_or_timing_bounds
+      - error_and_empty_state_fallbacks
+      - conflict_resolution_rules
+  stage_4_architecture_taste:
+    required_fields:
+      - form_factor_preference
+      - persistence_and_deployment_model
+      - dependency_veto_check

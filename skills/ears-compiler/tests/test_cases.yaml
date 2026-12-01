@@ -1,0 +1,12 @@
+skill: ears-compiler
+test_cases:
+  - id: EC-01-rewrite-weasel-words
+    description: Must convert vague prose into valid EARS syntax with measurable bounds and no weasel words.
+    input:
+      raw_note: "When someone mentions a topic, show it intuitively and fast without being annoying."
+      glossary: ["Utterance", "ConnectedSource", "TopicBrief", "Presentation"]
+    assertions:
+      - matches_ears_regex: "^(WHEN|WHILE|IF|WHERE|THE) .+ SHALL .+"
+      - forbids_words: ["intuitively", "fast", "annoying", "seamlessly"]
+      - includes_acceptance_skeleton: true
+      - includes_out_of_scope: true

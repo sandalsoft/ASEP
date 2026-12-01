@@ -1,0 +1,17 @@
+precedence_hierarchy:
+  - 1_hard_constraints
+  - 2_security_and_privacy
+  - 3_interface_contracts
+  - 4_goal
+  - 5_business_logic
+  - 6_architectural_simplicity
+
+output_schema:
+  audited_artifact: string
+  overall_verdict: "APPROVED | BLOCKED"
+  checks:
+    - constraint_id: string
+      category: "hardware | privacy | latency | cost | stack"
+      status: "PASS | FAIL | NEEDS_VERIFICATION"
+      evidence_citation: string
+      remediation_if_failed: string
