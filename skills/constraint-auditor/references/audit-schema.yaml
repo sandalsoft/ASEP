@@ -1,9 +1,9 @@
 precedence_hierarchy:
   - 1_hard_constraints
   - 2_security_and_privacy
-  - 3_interface_contracts
-  - 4_goal
-  - 5_business_logic
+  - 3_goal
+  - 4_business_logic
+  - 5_interface_contracts
   - 6_architectural_simplicity
 
 output_schema:

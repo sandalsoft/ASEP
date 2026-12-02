@@ -16,7 +16,8 @@ Act as an adversarial compliance gate that catches hardware, privacy, latency, c
 
 ## Operating Rules
 1. **Precedence Law Enforcement:** Apply strict lexicographical precedence from `references/audit-schema.yaml`:
-   `1. Hard Constraints > 2. Security & Privacy > 3. Interface Contracts > 4. Goal > 5. Business Logic > 6. Architectural Simplicity`.
+   `1. Hard Constraints > 2. Security & Privacy > 3. Goal > 4. Business Logic > 5. Interface Contracts > 6. Architectural Simplicity`.
+   *(Hard Constraints and Security/Privacy bound permissible solutions; Goal outranks downstream specifications, contracts, and architectural preferences.)*
 2. **Evidence-Cited Verdicts:** Every constraint in `01_constraints.yaml` MUST receive an explicit `PASS`, `FAIL`, or `NEEDS_VERIFICATION` status with a direct citation to the audited artifact.
 3. **Worst-Case Resource Math:** When auditing hardware/latency constraints (e.g., 24GB RAM ceiling, <2s p95 latency), compute peak concurrent memory/latency budgets—not idle averages.
 4. **Hard Blocking:** Any `FAIL` on a Hard Constraint or Security/Privacy item MUST block stage advancement and emit concrete remediation options.

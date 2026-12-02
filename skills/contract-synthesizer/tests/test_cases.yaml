@@ -10,3 +10,12 @@ test_cases:
       - contains_sendable_conformance: true
       - contains_network_or_file_io: false
       - compiler_exit_code: 0
+  - id: CS-02-dynamic-language-schema-contract
+    description: Dynamically/weakly-typed contracts must emit zero-implementation gradual type stubs or frozen runtime schemas that pass standalone verification.
+    input:
+      target_language: "python"
+      glossary_nouns: ["Utterance", "TopicBrief", "SpeechEngineState"]
+    assertions:
+      - contains_protocols_or_frozen_schemas: true
+      - contains_network_or_file_io: false
+      - typechecker_or_schema_validator_exit_code: 0
