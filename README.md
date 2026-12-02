@@ -8,7 +8,7 @@
 
 Modern LLM-assisted development fails primarily from **context drift**, **under-specified intent**, and **reward hacking** (agents weakening tests or guessing requirements to make builds pass). ASEP shifts human effort upstream into structured intent, hard constraints, and architectural interrogation—so downstream contract generation, clean-room verification, parallel implementation, and continuous telemetry-driven optimization run with minimal human intervention.
 
-### Key Architectural Improvements (v1.0)
+### Key Architectural Decisions (v1.0)
 1. **Constraints Hoisted to Stage 1:** Hardware, privacy, latency, cost, and stack boundaries are captured immediately alongside the Goal, eliminating wasted design cycles.
 2. **Dedicated Interface Contract Layer (Stage 5):** Extracting compile-ready value types, protocols, and error enums (e.g., `RadarTypes.swift`) creates a hard compile-time boundary that unlocks parallel, clean-room test creation and implementation planning.
 3. **Artifact-First State (Zero Context Rot):** Stages never rely on conversational chat history. Each stage reads locked upstream files in `/specs` and writes deterministic artifacts using **EARS (Easy Approach to Requirements Syntax)** and explicit **Out-of-Scope** lists.
