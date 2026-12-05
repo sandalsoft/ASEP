@@ -104,12 +104,13 @@ With `asep-orchestrator` linked, you do **not** need to memorize skill names, pi
 
 ### 1. One-Time Setup & Project Init
 ```bash
-# Expose all 8 ASEP skills to ~/.claude/skills, ~/.codex/skills, ~/.gemini/skills, etc.
-./scripts/link-skills.sh
+# One-time install: clones into ~/.asep and links all 8 skills across your LLM CLIs & IDEs
+curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh
 
 # Create an empty repository for your app
 mkdir receipt-split && cd receipt-split && git init
 ```
+*(Or initialize a project in the same command: `curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- receipt-split && cd receipt-split`)*
 
 ### 2. Start With a Plain-English Prompt (Stages 1–4)
 Open your primary CLI (Vendor A, e.g., `claude`) and describe the problem in your own words:
@@ -122,18 +123,18 @@ Build me an app that splits dinner receipts.
 
 ### 3. Automated Contracts, Blinded Testing & Implementation (Stages 5–7)
 Once you reply `APPROVE` at Stage 4, the orchestrator runs Stages 5–7 autonomously:
-1. **Stage 5 (Contracts + Auto-Lock):** Synthesizes `/contracts/*`, verifies standalone type/schema checks exit `0`, and runs `scripts/asep-gate.sh lock-contracts` (recording SHA-256 hashes in `.asep/lock.json`, setting `chmod a-w`, and installing a git `pre-commit` tamper guard).
-2. **Stage 6A & 6B (Blinded Two-Vendor Split):** Dispatches **Vendor B** (`codex` or `gemini` via `cleanroom-adversary`) on `/specs/01*–03*` + `/contracts/*` ONLY to build `/tests/*` + `/evals/*` and immediately locks them via `scripts/asep-gate.sh lock-verification`, while **Vendor A** (`dag-planner`) writes `/specs/06_plan_dag.yaml` blind to test bodies.
-3. **Stage 7 (Parallel Build + Tamper Check):** Implements `/src/*` across parallel tracks until 100% green, then runs `scripts/asep-gate.sh verify`—hard-failing if a single byte in `contracts/`, `tests/`, or `evals/` was altered. *(If a missing spec rule blocks coding, it pauses and asks a single targeted clarification question via an `UPSTREAM_DEFECT_TICKET` rather than guessing.)*
+1. **Stage 5 (Contracts + Auto-Lock):** Synthesizes `/contracts/*`, verifies standalone type/schema checks exit `0`, and runs `asep-gate lock-contracts` (recording SHA-256 hashes in `.asep/lock.json`, setting `chmod a-w`, and installing a git `pre-commit` tamper guard).
+2. **Stage 6A & 6B (Blinded Two-Vendor Split):** Dispatches **Vendor B** (`codex` or `gemini` via `cleanroom-adversary`) on `/specs/01*–03*` + `/contracts/*` ONLY to build `/tests/*` + `/evals/*` and immediately locks them via `asep-gate lock-verification`, while **Vendor A** (`dag-planner`) writes `/specs/06_plan_dag.yaml` blind to test bodies.
+3. **Stage 7 (Parallel Build + Tamper Check):** Implements `/src/*` across parallel tracks until 100% green, then runs `asep-gate verify`—hard-failing if a single byte in `contracts/`, `tests/`, or `evals/` was altered. *(If a missing spec rule blocks coding, it pauses and asks a single targeted clarification question via an `UPSTREAM_DEFECT_TICKET` rather than guessing.)*
 
 ### 4. Confirm Automatic Continuous Triage (Stage 8)
 When Stage 7 passes, the orchestrator asks once to confirm your telemetry sink path from `/specs/04_telemetry_schema.yaml` (e.g., `./logs/otel-traces.jsonl`) and starts the background watcher (or generates a scheduled GitHub Action):
 ```bash
 # Started automatically upon confirmation (or run manually for CI/cron setups):
-python3 /path/to/ASEP/scripts/asep-triage.py --init --project . --vendor-a-cmd "claude -p" --github-action
-python3 /path/to/ASEP/scripts/asep-triage.py --watch --project . --daemon
+asep-triage --init --project . --vendor-a-cmd "claude -p" --github-action
+asep-triage --watch --project . --daemon
 ```
-New latency breaches, runtime errors, and CVE alerts are continuously harvested into PII-scrubbed `/evals/candidates/` and routed into **Tier 1** (auto-patch `/src/*` verified by `asep-gate.sh verify`), **Tier 2** (human PR for contract/architecture diffs), or **Tier 3** (read-only product insight brief).
+New latency breaches, runtime errors, and CVE alerts are continuously harvested into PII-scrubbed `/evals/candidates/` and routed into **Tier 1** (auto-patch `/src/*` verified by `asep-gate verify`), **Tier 2** (human PR for contract/architecture diffs), or **Tier 3** (read-only product insight brief).
 
 ---
 
@@ -268,16 +269,23 @@ Execute 6A and 6B concurrently. Neither agent may see the other's reasoning or o
 
 ## Directory Structure & Installation
 
-Clone or unzip this repository (e.g., into `~/Development/code/ASEP/`):
+Install (or update) globally into `~/.asep` with one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh
+```
+
+Repository layout:
 
 ```text
 ASEP/
 ├── README.md                          # This framework specification
+├── install.sh                         # POSIX sh one-line installer & updater (curl ... | sh)
 ├── scripts/
 │   ├── link-skills.sh                 # Symlinks skills into vendor home directories
 │   ├── asep-gate.sh                   # Automated SHA-256 + chmod + pre-commit clean-room lock gate
 │   ├── asep-triage.py                 # Automated Stage 8 continuous telemetry watcher & CI runner
-│   └── validate-skills.py             # Zero-dependency schema, lock-gate & structure test suite
+│   └── validate-skills.py             # Zero-dependency schema, installer, lock-gate & structure test suite
 └── skills/
     ├── asep-orchestrator/             # Entry-point end-to-end Stages 1-8 coordinator
     ├── socratic-interviewer/          # Guided-expansion & defaultable interviewer (SKILL.md + references/ + tests/)
@@ -289,9 +297,9 @@ ASEP/
     └── telemetry-triager/             # Stage 8 blast-radius classifier
 ```
 
-### Linking Skills Across LLM Vendors
+### Manual / Custom Skill Linking
 
-Run the included symlink helper to expose all 8 skills to your local LLM CLIs and IDEs without duplicating files:
+If you cloned the repository manually or want to target specific vendor folders:
 
 ```bash
 ./scripts/link-skills.sh --dry-run

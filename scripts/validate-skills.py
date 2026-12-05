@@ -11,6 +11,7 @@ Verifies:
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -126,7 +127,35 @@ def smoke_test_automation(errors: list) -> None:
                 check=True,
                 capture_output=True,
             )
-            print("  [PASS] asep-gate.sh (lock, verify, tamper-detection, unlock) & asep-triage.py (--init, --once, PII scrub) passed.")
+
+            # 5. Smoke-test root POSIX sh installer (install.sh) against local repo clone
+            install_script = REPO_ROOT / "install.sh"
+            if not install_script.exists():
+                fail("install.sh is missing at repository root.", errors)
+            else:
+                fake_home = proj / "fake_home"
+                fake_home.mkdir()
+                (fake_home / ".claude").mkdir()
+                new_app = proj / "demo-app"
+                env = dict(**os.environ)
+                env["HOME"] = str(fake_home)
+                env["ASEP_HOME"] = str(fake_home / ".asep")
+                env["ASEP_REPO_URL"] = str(REPO_ROOT)
+                env["ASEP_BRANCH"] = "master"
+                subprocess.run(
+                    ["/bin/sh", str(install_script), str(new_app)],
+                    check=True,
+                    capture_output=True,
+                    env=env,
+                )
+                if not (fake_home / ".claude" / "skills" / "asep-orchestrator").is_symlink():
+                    fail("install.sh failed to symlink skills into ~/.claude/skills.", errors)
+                if not (fake_home / ".local" / "bin" / "asep-gate").is_symlink():
+                    fail("install.sh failed to symlink asep-gate into ~/.local/bin.", errors)
+                if not (new_app / ".git").is_dir():
+                    fail("install.sh failed to git-init optional target project.", errors)
+
+            print("  [PASS] install.sh (/bin/sh), asep-gate.sh, & asep-triage.py smoke tests passed.")
         except subprocess.CalledProcessError as exc:
             stderr = exc.stderr.decode("utf-8", errors="replace") if exc.stderr else str(exc)
             fail(f"Automation smoke test command failed: {stderr.strip()}", errors)
