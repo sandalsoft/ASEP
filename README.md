@@ -2,6 +2,19 @@
 
 > A spec-driven, multi-vendor LLM software development framework designed to maximize autonomous build velocity while enforcing strict architectural, contractual, and behavioral quality.
 
+## Quickstart
+
+**1. Install ASEP & initialize a project** *(links skills into Claude Code, Codex, Gemini CLI, Cursor, and `~/.agents/skills`):*
+```bash
+curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- my-app && cd my-app
+```
+
+**2. Open `my-app` in your agent harness** *(CLI like `claude`, `codex`, `gemini` — or app/IDE like Cursor, Claude, or Codex)* **and kick off the interview:**
+```text
+Use ASEP to build <describe your idea in plain English — e.g., an app that splits dinner receipts>.
+```
+`asep-orchestrator` immediately starts the Stage 1 Socratic interview (no tech stack or internal skill names required), locks specs & architecture with you through Stage 4, then drives clean-room cross-vendor testing and implementation autonomously. *(See the [End-to-End Walkthrough](#end-to-end-walkthrough) below for what happens at each stage.)*
+
 ---
 
 ## Overview
@@ -98,9 +111,9 @@ All 8 skills (1 top-level orchestrator + 7 stage specialists) follow the open **
 
 ---
 
-## Quickstart Example
+## End-to-End Walkthrough
 
-With `asep-orchestrator` linked, you do **not** need to memorize skill names, pick a tech stack upfront, or run manual file locks.
+With `asep-orchestrator` linked, you do **not** need to memorize internal skill names, pick a tech stack upfront, or run manual file locks.
 
 ### 1. One-Time Setup & Project Init
 ```bash
@@ -110,10 +123,10 @@ curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh |
 
 *(Or initialize a project in the same command: `curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- receipt-split && cd receipt-split`)*
 
-### 2. Start With a Plain-English Prompt (Stages 1–4)
-Open your primary CLI (Vendor A, e.g., `claude`) and describe the problem in your own words:
+### 2. Kick Off the Interview (Stages 1–4)
+Open your CLI or app-based harness (e.g., `claude`, Cursor, Codex, or Gemini CLI) in `receipt-split` and initiate ASEP with your idea:
 ```text
-Build me an app that splits dinner receipts.
+Use ASEP to build me an app that splits dinner receipts.
 ```
 `asep-orchestrator` activates automatically and drives Stages 1–4:
 - **Fast Defaults + Guided Expansion:** Most questions use multiple-choice options and concrete defaults (`[DEFAULTABLE]`), nuanced product/domain items use **Guided Expansion** (`[GUIDED_EXPANSION]`—giving a recommended option *plus* a quick nudge inviting you to elaborate on twists like shared dishes or uneven splits), and only 1–2 core user-story questions (`[OPEN_ENDED]`, when your initial prompt is a bare one-liner) ask you to briefly explain the scenario in your own words.
