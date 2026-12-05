@@ -4,12 +4,12 @@
 
 ## Quickstart
 
-**1. Install ASEP & initialize a project** *(links skills into Claude Code, Codex, Gemini CLI, Cursor, and `~/.agents/skills`):*
+**1. Install ASEP** *(links skills into Claude Code, Codex, Gemini CLI, Cursor, and `~/.agents/skills`):*
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- my-app && cd my-app
+curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh
 ```
 
-**2. Open `my-app` in your agent harness** *(CLI like `claude`, `codex`, `gemini` — or app/IDE like Cursor, Claude, or Codex)* **and kick off the interview:**
+**2. Open your project in your agent harness** *(CLI like `claude`, `codex`, `gemini` — or app/IDE like Cursor, Claude, or Codex)* **and kick off the interview:**
 ```text
 Use ASEP to build <describe your idea in plain English — e.g., an app that splits dinner receipts>.
 ```
