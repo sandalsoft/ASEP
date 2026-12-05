@@ -136,14 +136,13 @@ def smoke_test_automation(errors: list) -> None:
                 fake_home = proj / "fake_home"
                 fake_home.mkdir()
                 (fake_home / ".claude").mkdir()
-                new_app = proj / "demo-app"
                 env = dict(**os.environ)
                 env["HOME"] = str(fake_home)
                 env["ASEP_HOME"] = str(fake_home / ".asep")
                 env["ASEP_REPO_URL"] = str(REPO_ROOT)
                 env["ASEP_BRANCH"] = "master"
                 subprocess.run(
-                    ["/bin/sh", str(install_script), str(new_app)],
+                    ["/bin/sh", str(install_script)],
                     check=True,
                     capture_output=True,
                     env=env,
@@ -152,8 +151,6 @@ def smoke_test_automation(errors: list) -> None:
                     fail("install.sh failed to symlink skills into ~/.claude/skills.", errors)
                 if not (fake_home / ".local" / "bin" / "asep-gate").is_symlink():
                     fail("install.sh failed to symlink asep-gate into ~/.local/bin.", errors)
-                if not (new_app / ".git").is_dir():
-                    fail("install.sh failed to git-init optional target project.", errors)
 
             print("  [PASS] install.sh (/bin/sh), asep-gate.sh, & asep-triage.py smoke tests passed.")
         except subprocess.CalledProcessError as exc:

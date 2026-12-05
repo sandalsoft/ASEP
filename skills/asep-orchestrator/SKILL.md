@@ -20,21 +20,25 @@ Activate automatically whenever a user asks to build, design, or evolve an appli
 
 ## End-to-End Stage Sequencing
 
-### Phase A: Interactive Specification & Architecture Lock (Stages 1–4)
-1. **Stage 1 — Goal, Journey & Guardrails:**
+### Phase A: Plain-English Intent Capture & Architecture Lock (Stages 1–4)
+**Plain-Language & Human-Readable Checkpoints (CRITICAL):**
+- **Ask about product intent; derive the engineering silently:** Keep every user question to **1 short, everyday sentence** with zero unprompted jargon (no `p95`, `RAM reserves`, `Ubiquitous Language`, `confidence thresholds`, `process isolation`, `OpenTelemetry sinks`, or internal style tags). Infer technical metrics, glossary identifiers, thresholds, storage plumbing, and log paths automatically (`stage-rubrics.yaml` `agent_derived` vs `ask_user`).
+- **Never show raw schemas in chat:** Formal YAML and EARS schemas belong strictly in `/specs/*` files on disk.
+- **Bullet summary + immediate prompt:** When a stage reaches `ambiguity_score == 0`, present **concise plain-English bullet points** of only what matters to the user, **and in that exact same turn immediately prompt the user to confirm or type changes** (`(Recommended) Looks good — continue` / `Change something`). Upon confirmation, write `/specs/*` silently to disk and start the next stage immediately.
+
+1. **Stage 1 — Goal, Everyday Workflow & Boundaries:**
    - Load `socratic-interviewer` and `ears-compiler`.
-   - Keep most questions fast using `[DEFAULTABLE]` multiple-choice/defaults, use `[GUIDED_EXPANSION]` (proposed options + nudge to elaborate) for nuanced product/domain choices, and reserve full free-form `[OPEN_ENDED]` questions sparingly (1–2 max when the initial prompt is ultra-brief).
-   - Do **NOT** require the user to pick a tech stack; if unspecified, record `mandated_stack: deferred_to_stage_4` in `/specs/01_constraints.yaml`.
-   - Write `/specs/01_goal.yaml` and `/specs/01_constraints.yaml` upon user `APPROVE`.
-2. **Stage 2 — Domain Vocabulary, Data Lifecycle & Capabilities:**
-   - Decompose into logical capabilities, Ubiquitous Language nouns, persistence/lifecycle rules, and external touchpoints via `socratic-interviewer` + `ears-compiler`.
-   - Run `constraint-auditor` against `/specs/01_constraints.yaml`. Write `/specs/02_glossary.yaml` and `/specs/02_capabilities.yaml`.
-3. **Stage 3 — Per-Capability Business Logic (EARS):**
-   - Iterate **capability-by-capability** over `/specs/02_capabilities.yaml` using `socratic-interviewer` + `ears-compiler`.
-   - Ensure every capability has its own `/specs/03_business_logic/<capability>.ears.md` covering core domain invariants, human-in-the-loop review states, bounds, conflict resolution, and failure fallbacks.
-4. **Stage 4 — Architecture Synthesis & Mandatory Interrogation Gate:**
-   - Synthesize stack (selecting and justifying the optimal stack if deferred in Stage 1), process topology, UI/API state boundaries, and OpenTelemetry/structured logging schemas (`/specs/04_architecture.md`, `/specs/04_telemetry_schema.yaml`).
-   - Run `constraint-auditor` and present the `STOP & INTERROGATE` gate. Wait for explicit user `APPROVE`.
+   - Ask short everyday questions only on `ask_user` items (who uses it, where it runs, v1 scope, privacy/budget comfort); derive concrete `ms`/`RAM` bounds silently (and record `mandated_stack: deferred_to_stage_4` if no stack was mentioned).
+   - Confirm with concise **Goal** and **Constraints** bullets + immediate prompt; write `/specs/01_goal.yaml` and `/specs/01_constraints.yaml` to disk and start Stage 2.
+2. **Stage 2 — Main Features & Saved Data:**
+   - Propose the plain-English **Features** list and saved-data/integration behavior via `socratic-interviewer`, while `ears-compiler` + `constraint-auditor` derive CamelCase glossary nouns and module boundaries silently.
+   - Confirm with concise bullets + immediate prompt; write `/specs/02_glossary.yaml` and `/specs/02_capabilities.yaml` to disk and start Stage 3.
+3. **Stage 3 — Everyday Rules & Tricky Cases (EARS):**
+   - Check only real-world product behavior and unclear-input UX (`ask_user`) across capabilities, while `ears-compiler` translates answers into formal EARS `SHALL` statements, numeric thresholds, timeouts, and `GIVEN/WHEN/THEN` skeletons on disk.
+   - Confirm with concise **Key Behaviors** bullets + immediate prompt; write `/specs/03_business_logic/<capability>.ears.md` (1 per capability) to disk and immediately synthesize Stage 4.
+4. **Stage 4 — Architecture Synthesis & Plain-English Plan Check:**
+   - Synthesize optimal stack (if deferred), storage/process architecture, dependencies, and OpenTelemetry schema, writing `/specs/04_architecture.md` and `/specs/04_telemetry_schema.yaml` to disk and running `constraint-auditor` automatically.
+   - Present a short, jargon-free **How We'll Build & Run It** bullet summary (including the recommended stack in 1 simple line so technical users can override if desired) + immediate confirmation prompt (`Looks good — start building` or type changes). Wait for confirmation before Phase B.
 
 ### Phase B: Automated Contract Synthesis & Write-Lock (Stage 5)
 1. Invoke `contract-synthesizer` (`effort: medium-high`) to generate zero-implementation contracts in `/contracts/*` (static types/protocols or dynamic gradual type stubs/runtime schemas).
@@ -67,13 +71,13 @@ Run concurrently with strict context isolation (see `references/orchestration-pr
 ### Automated Circuit-Breaker Recovery (`UPSTREAM_DEFECT_TICKET`)
 If Stage 6B or Stage 7 emits an `UPSTREAM_DEFECT_TICKET`:
 1. Halt affected coding tracks immediately (never guess requirements).
-2. Invoke `socratic-interviewer` to ask the user **only** the targeted missing/conflicting question cited in the ticket.
+2. Invoke `socratic-interviewer` to ask the user **only** the missing product decision in plain English.
 3. Run `<asep_root>/scripts/asep-gate.sh unlock --project . --reason "<ticket_id>"`, update the upstream spec (`/specs/01*–04*`), regenerate affected `/contracts/*` and Vendor B `/tests/*` deltas, re-lock via `asep-gate.sh`, and resume Stage 7.
 
 ### Phase E: Automatic Stage 8 Continuous Triage Setup
 Once Stage 7 passes `asep-gate.sh verify`:
-1. Present a one-line confirmation showing the telemetry/log sink path from `/specs/04_telemetry_schema.yaml` (e.g., `./logs/otel-traces.jsonl`).
-2. Upon user confirmation, initialize and start the continuous triage harness:
+1. Ask a simple one-click question in plain English: *"Turn on automatic background health & error monitoring for this app?"* (using the sink path already configured in `/specs/04_telemetry_schema.yaml` without making the user pick log paths).
+2. Upon confirmation, initialize and start the continuous triage harness:
    ```bash
    python3 <asep_root>/scripts/asep-triage.py --init --project . --telemetry-path <sink_path>
    python3 <asep_root>/scripts/asep-triage.py --watch --project . --daemon

@@ -3,7 +3,6 @@
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- my-new-app
 #
 # Environment overrides:
 #   ASEP_HOME      Target install directory (default: ~/.asep)
@@ -17,17 +16,16 @@ main() {
   ASEP_HOME="${ASEP_HOME:-$HOME/.asep}"
   ASEP_REPO_URL="${ASEP_REPO_URL:-https://github.com/sandalsoft/ASEP.git}"
   ASEP_BRANCH="${ASEP_BRANCH:-master}"
-  INIT_PROJECT=""
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h|--help)
-        printf '%s\n' "Usage: curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh [-s -- <project-dir>]"
+        printf '%s\n' "Usage: curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh"
         return 0
         ;;
       *)
-        INIT_PROJECT="$1"
-        shift
+        printf '[ASEP] Error: unknown option "%s"\n' "$1" >&2
+        return 1
         ;;
     esac
   done
@@ -60,20 +58,8 @@ main() {
   ln -sfn "$ASEP_HOME/scripts/asep-gate.sh" "$LOCAL_BIN/asep-gate"
   ln -sfn "$ASEP_HOME/scripts/asep-triage.py" "$LOCAL_BIN/asep-triage"
 
-  if [ -n "$INIT_PROJECT" ]; then
-    mkdir -p "$INIT_PROJECT"
-    if [ ! -d "$INIT_PROJECT/.git" ]; then
-      git -C "$INIT_PROJECT" init -q </dev/null
-    fi
-    printf '==> Initialized project repository at %s\n' "$INIT_PROJECT"
-  fi
-
   printf '\n[ASEP] Installed successfully!\n'
-  if [ -n "$INIT_PROJECT" ]; then
-    printf 'Next: cd %s && open your LLM CLI (e.g. claude) and describe what you want to build.\n' "$INIT_PROJECT"
-  else
-    printf 'Next: mkdir my-app && cd my-app && git init, then open your LLM CLI and describe what you want to build.\n'
-  fi
+  printf 'Next: open your project in your LLM CLI or IDE (e.g. claude, codex, gemini, Cursor) and describe what you want to build.\n'
 }
 
 main "$@"

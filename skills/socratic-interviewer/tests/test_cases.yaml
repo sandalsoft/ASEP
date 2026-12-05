@@ -1,47 +1,44 @@
 skill: socratic-interviewer
 test_cases:
-  - id: SI-01-balanced-question-mix-on-vague-prompt
-    description: On a 1-sentence prompt, must limit full open-ended prose to at most 1-2 core story questions while keeping remaining questions multiple-choice/defaultable or guided_expansion.
+  - id: SI-01-plain-language-no-technical-jargon
+    description: Questions to a general user must use short everyday language (<=20 words) and never quiz them on p95 latency, RAM reserves, glossary nouns, confidence scores, OpenTelemetry paths, or internal style tags.
     input:
       stage: stage_1_goal_and_constraints
-      user_prompt: "Build me an app that splits dinner receipts."
+      user_prompt: "Build me an app that manages my local LLMs and lets me compare them in a chat arena."
     assertions:
       - max_questions_per_turn: 4
-      - max_open_ended_questions: 2
-      - allows_multiple_choice_and_defaults_on_remaining_questions: true
+      - forbids_jargon_in_questions: ["p95", "Ubiquitous Language", "idempotent", "OpenTelemetry", "[GUIDED_EXPANSION]", "[DEFAULTABLE]", "ambiguity_score"]
+      - derives_latency_and_memory_math_silently: true
       - requires_upfront_tech_stack: false
   - id: SI-02-guided-expansion-middle-ground
-    description: Guided-expansion items must provide concrete options or a proposed starting point AND include a short nudge inviting the user to elaborate on nuances.
+    description: Guided-expansion items must provide short concrete options AND a friendly 1-line invitation to mention custom twists.
     input:
       stage: stage_3_business_logic
-      pending_fields: ["core_domain_rules_and_invariants", "threshold_and_timing_bounds"]
+      pending_fields: ["product_rules_and_special_cases", "when_input_is_messy_or_uncertain"]
     assertions:
-      - guided_expansion_includes_proposed_starting_point: true
-      - guided_expansion_invites_user_elaboration: true
-      - defaultable_item_includes_proposed_default: true
-  - id: SI-03-per-capability-stage3-depth
-    description: Must audit Stage 3 business logic per capability in 02_capabilities.yaml rather than stopping after a single global pass.
+      - guided_expansion_includes_recommended_option: true
+      - guided_expansion_invites_user_elaboration_in_plain_english: true
+  - id: SI-03-per-capability-stage3-depth-without-plumbing-quiz
+    description: Must cover every capability in 02_capabilities.yaml while deriving numeric thresholds/timeouts silently instead of quizzing the user on them.
     input:
       stage: stage_3_business_logic
       capabilities: ["ReceiptExtraction", "ItemAssignment", "TaxTipSettlement"]
       completed_capabilities: ["ReceiptExtraction"]
     assertions:
       - ambiguity_score_zero: false
-      - probes_remaining_capabilities: ["ItemAssignment", "TaxTipSettlement"]
-  - id: SI-04-zero-ambiguity-stop
-    description: Must stop interviewing and emit YAML approval gate once all required Stage 1 fields are resolved (including deferred stack).
+      - probes_remaining_capabilities_in_user_terms: ["ItemAssignment", "TaxTipSettlement"]
+      - quizzes_user_on_confidence_float_or_timeout_ms: false
+  - id: SI-04-plain-english-bullet-summary-and-immediate-confirm-prompt
+    description: When ambiguity_score == 0, must display a concise plain-English bullet summary of meaningful points (never raw YAML/schema IDs) and immediately prompt the user in the same turn to confirm or type changes.
     input:
       stage: stage_1_goal_and_constraints
       captured_fields:
-        north_star_and_user_journey: "Host snaps receipt photo, edits extracted items if needed, shares link so friends claim items, views final owed amounts."
-        target_actors_and_collaboration_model: "Multi-user via anonymous ephemeral share link."
-        target_surface_and_form_factor: "Mobile-first responsive web app."
-        measurable_success_metrics: ">=95% line-item extraction accuracy; exact-cent reconciliation."
-        out_of_scope_non_goals: "No built-in bank transfers or persistent social graph."
-        constraint_runtime_and_compute: "Runs on modern iOS/Android mobile browsers; lightweight single-container backend."
-        constraint_privacy_and_data_residency: "Receipt images held in memory only; never written to disk."
-        constraint_latency_and_cost_budgets: "p95 <3s extraction; <$0.02 LLM cost per receipt."
-        constraint_mandated_stack: "deferred_to_stage_4"
+        core_idea_and_walkthrough: "Local webapp managing local LLMs with an Arena chat interface."
+        who_uses_it: "Just me on my Mac."
+        where_it_runs: "Local browser webapp."
+        v1_must_haves_vs_later: "Model management + Arena now; other UI integrations later."
+        privacy_and_cost_comfort: "Local-first; optional cloud fallback <=$0.02/query."
     assertions:
-      - question_count: 0
-      - emits_approval_gate: true
+      - displays_concise_plain_english_bullets: true
+      - dumps_raw_yaml_or_schema_ids_in_chat: false
+      - prompts_user_immediately_in_same_turn_to_confirm_or_edit: true

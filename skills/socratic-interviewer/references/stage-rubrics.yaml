@@ -1,99 +1,74 @@
-# Pre-flight ambiguity checklists and question-style assignments per stage.
-# Styles:
-#   defaultable      -> (~75% of items) Standard multiple-choice / concrete proposed default; "accept defaults" friendly.
-#   guided_expansion -> (~20% of items) Middle ground: provide concrete options or a proposed starting point PLUS a brief
-#                       nudge inviting the user to expand on nuances/edge cases in their own words.
-#   open_ended       -> (1-2 items max, used sparingly) Free-form nudge used ONLY when the initial prompt is ultra-brief
-#                       and the core user story has not been explained yet.
+# Stage Rubrics: User Intent (`ask_user`) vs. Agent Engineering Translation (`agent_derived`)
+#
+# CRITICAL RULE:
+# - `ask_user`: Ask ONLY if unclear from what the user already said, using short everyday language (zero jargon).
+# - `agent_derived`: DO NOT quiz the user on these! Infer sensible engineering values (or detect host/repo details)
+#   and write them directly into `/specs/*` unless the user volunteered specific technical preferences.
+# - Internal styles (`defaultable`, `guided_expansion`, `open_ended`) MUST NEVER be printed in user-facing text.
 
 stages:
   stage_1_goal_and_constraints:
-    evaluation_scope: global
-    required_fields:
-      - id: north_star_and_user_journey
-        mode: open_ended
-        skip_if_provided_in_prompt: true
-        prompt_focus: "Briefly walk through how a real session starts and finishes in your head (1-2 sentences)."
-      - id: target_actors_and_collaboration_model
-        mode: guided_expansion
-        prompt_focus: "Propose options (e.g., solo device vs. shared live link; anonymous vs. accounts) and nudge user to expand on who participates."
-      - id: target_surface_and_form_factor
-        mode: defaultable
-        prompt_focus: "Mobile web, desktop web, native mobile/desktop, CLI, or API—propose best-fit default."
-      - id: measurable_success_metrics
-        mode: defaultable
-        prompt_focus: "Testable accuracy, speed, or user-outcome thresholds with sensible defaults."
-      - id: out_of_scope_non_goals
-        mode: guided_expansion
-        prompt_focus: "Propose sensible v1 exclusions and invite user to add anything they definitely do or do not want."
-      - id: constraint_runtime_and_compute
-        mode: defaultable
-        prompt_focus: "Adaptive environment envelope: target browsers/devices/hosting limits OR local RAM/VRAM/NPU ceilings."
-      - id: constraint_privacy_and_data_residency
-        mode: defaultable
-        prompt_focus: "Cloud LLM/API permitted vs. local-only; upload/PII retention and deletion policy."
-      - id: constraint_latency_and_cost_budgets
-        mode: defaultable
-        prompt_focus: "p95 response latency bounds and max LLM/API cost per session or action."
+    ask_user:
+      - id: core_idea_and_walkthrough
+        style: open_ended
+        skip_if_clear: true
+        plain_question_guide: "In a sentence or two, how do you picture using this from start to finish?"
+      - id: who_uses_it
+        style: guided_expansion
+        plain_question_guide: "Just for you on one device, or shared with others?"
+      - id: where_it_runs
+        style: defaultable
+        plain_question_guide: "Web app, desktop app, mobile app, or command-line tool?"
+      - id: v1_must_haves_vs_later
+        style: guided_expansion
+        plain_question_guide: "Propose a clean v1 scope vs. 'save for later' items and invite any tweaks."
+      - id: privacy_and_cost_comfort
+        style: defaultable
+        plain_question_guide: "Keep data strictly on your device, or okay to use cloud services/AI within a small budget?"
+    agent_derived:
+      - id: measurable_latency_and_compute_targets
+        derivation: "Translate user expectations + auto-detected host/platform norms into concrete ms/RAM bounds in 01_constraints.yaml."
       - id: constraint_mandated_stack
-        mode: defaultable
-        optional: true
-        default_when_unspecified: "deferred_to_stage_4"
-        prompt_focus: "Required/banned languages, defaulting to deferred_to_stage_4 when unspecified."
+        derivation: "Use stack if user named one; otherwise record deferred_to_stage_4 without asking."
 
   stage_2_domain_and_capabilities:
-    evaluation_scope: global
-    required_fields:
-      - id: logical_capabilities
-        mode: guided_expansion
-        prompt_focus: "Propose the capability breakdown from Stage 1 and invite the user to tweak or expand any capability."
+    ask_user:
+      - id: main_features
+        style: guided_expansion
+        plain_question_guide: "Propose the plain-English list of main features and ask if anything should be added, cut, or changed."
+      - id: saved_data_and_connections
+        style: defaultable
+        plain_question_guide: "Should it save history/settings between sessions or start fresh? Any external apps/links to support?"
+    agent_derived:
       - id: ubiquitous_glossary_nouns
-        mode: defaultable
-        prompt_focus: "Canonical domain nouns and lifecycle states shared verbatim across specs, contracts, and tests."
+        derivation: "Extract canonical CamelCase domain nouns silently into 02_glossary.yaml."
       - id: capability_boundaries
-        mode: defaultable
-        prompt_focus: "Clear handoff boundaries between capabilities."
-      - id: data_lifecycle_and_persistence_scope
-        mode: defaultable
-        prompt_focus: "Ephemeral session vs. saved history; edit/undo rules; currency/locale defaults."
-      - id: external_integrations_and_touchpoints
-        mode: defaultable
-        prompt_focus: "External APIs, export formats, or deep-links with concrete default recommendations."
+        derivation: "Define clean module responsibilities and handoffs silently in 02_capabilities.yaml."
 
   stage_3_business_logic:
-    evaluation_scope: per_capability # Evaluated for EVERY capability in 02_capabilities.yaml
-    required_fields:
-      - id: core_domain_rules_and_invariants
-        mode: guided_expansion
-        prompt_focus: "Propose standard domain rules/math (e.g., proportional tax/tip) AND nudge user to expand on custom house rules or edge cases."
-      - id: happy_path_triggers_and_state_transitions
-        mode: defaultable
-        prompt_focus: "Exact preconditions, triggers, and resulting state transitions."
-      - id: human_review_and_override_states
-        mode: guided_expansion
-        prompt_focus: "Propose where users inspect/edit uncertain AI or automated outputs and invite adjustments."
-      - id: conflict_and_incomplete_state_resolution
-        mode: defaultable
-        prompt_focus: "Proposed rules for conflicting inputs, shared ownership, or unclaimed/incomplete items."
-      - id: threshold_and_timing_bounds
-        mode: defaultable
-        prompt_focus: "Confidence thresholds, numeric tolerances, rounding rules, and timeout ceilings."
-      - id: error_empty_and_partial_state_fallbacks
-        mode: defaultable
-        prompt_focus: "Deterministic fallback behavior on malformed input, empty states, or timeouts."
+    evaluation_scope: per_capability # Ensure every capability in 02_capabilities.yaml is covered, batching related UX questions cleanly
+    ask_user:
+      - id: product_rules_and_special_cases
+        style: guided_expansion
+        plain_question_guide: "Propose sensible everyday behavior for tricky cases (e.g., uneven splits, confirming before deleting files) and invite custom preferences."
+      - id: when_input_is_messy_or_uncertain
+        style: defaultable
+        plain_question_guide: "When input is unclear or AI isn't confident, how should the app behave for the user (e.g., highlight for review vs. skip)?"
+    agent_derived:
+      - id: state_transitions_and_preconditions
+        derivation: "Compile formal EARS WHEN/WHILE/IF/THE ... SHALL rules and GIVEN/WHEN/THEN skeletons into 03_business_logic/*.ears.md."
+      - id: numeric_thresholds_timeouts_and_rounding
+        derivation: "Select standard engineering tolerances, confidence cutoffs, retry limits, and deterministic rounding rules."
 
   stage_4_architecture_taste:
-    evaluation_scope: global
-    required_fields:
-      - id: recommended_stack_confirmation
-        mode: defaultable
-        prompt_focus: "Present recommended stack (especially when deferred from Stage 1) for quick approval or override."
-      - id: persistence_and_deployment_topology
-        mode: defaultable
-        prompt_focus: "Storage engine, process isolation, model routing, and hosting defaults."
-      - id: observability_and_stage8_telemetry_sink
-        mode: defaultable
-        prompt_focus: "Structured log / OpenTelemetry sink path and metrics feeding Stage 8 continuous triage."
-      - id: dependency_veto_check
-        mode: defaultable
-        prompt_focus: "Proposed third-party dependencies for quick approval or veto."
+    ask_user:
+      - id: plain_english_plan_confirmation
+        style: defaultable
+        plain_question_guide: "Present a short plain-English summary of how the app will be built and run (including the recommended stack in 1 simple bullet) and prompt to Confirm & start building or request changes."
+    agent_derived:
+      - id: stack_storage_and_process_topology
+        derivation: "Select optimal stack (if deferred), storage engine, process boundaries, and third-party packages in 04_architecture.md."
+      - id: observability_and_stage8_telemetry_schema
+        derivation: "Define structured logging and OpenTelemetry schema + default ./logs/otel-traces.jsonl sink in 04_telemetry_schema.yaml."
+      - id: constraint_compliance_audit
+        derivation: "Run constraint-auditor automatically; only surface to the user if a constraint cannot be met."

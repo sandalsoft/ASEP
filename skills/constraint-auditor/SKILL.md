@@ -23,4 +23,4 @@ Act as an adversarial compliance gate that catches hardware, privacy, latency, c
 4. **Hard Blocking:** Any `FAIL` on a Hard Constraint or Security/Privacy item MUST block stage advancement and emit concrete remediation options.
 
 ## Output Format
-Emit a YAML or Markdown **Constraint Compliance Matrix** matching `references/audit-schema.yaml`, concluding with `overall_verdict: APPROVED | BLOCKED`.
+Write the structured **Constraint Compliance Matrix** (`references/audit-schema.yaml`, concluding with `overall_verdict: APPROVED | BLOCKED`) into the stage artifact on disk (e.g., `/specs/04_architecture.md`); in user-facing chat, summarize only plain-English bullet takeaways or blocking `FAIL` items rather than dumping raw schema YAML.

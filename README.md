@@ -48,7 +48,7 @@ flowchart TD
     S3["<b>Stage 3: Business Logic (EARS)</b><br/>[INTERVIEW]<br/>socratic-interviewer + ears-compiler"]
     A3(["/specs/03_business_logic/*.ears.md<br/>(Acceptance Skeletons)"])
 
-    S4["<b>Stage 4: Architecture & Topology</b><br/>[SYNTHESIS + USER INTERROGATION GATE]<br/>effort: high + constraint-auditor"]
+    S4["<b>Stage 4: Architecture & Topology</b><br/>[SYNTHESIS + USER CONFIRMATION GATE]<br/>effort: high + constraint-auditor"]
     A4(["/specs/04_architecture.md<br/>/specs/04_telemetry_schema.yaml"])
 
     S5["<b>Stage 5: Interface Contracts</b><br/>[AUTONOMOUS + TYPE/SCHEMA CHECK]<br/>contract-synthesizer"]
@@ -101,8 +101,8 @@ All 8 skills (1 top-level orchestrator + 7 stage specialists) follow the open **
 | Skill | Directory | Core Responsibility | Reused Across Stages | Reasoning Profile |
 | :--- | :--- | :--- | :--- | :--- |
 | **ASEP Orchestrator** | `skills/asep-orchestrator` | **Entry-point skill.** Sequences Stages 1–8 from a plain-English idea—automating interviews, locks (`asep-gate.sh`), Vendor B handoffs, defect recovery, and Stage 8 triage setup. | Stages 1–8 | High; coordinator |
-| **Socratic Interviewer** | `skills/socratic-interviewer` | Multi-round interviews (max 4 questions/turn) that default to multiple-choice & concrete defaults, use **Guided Expansion** (proposed options + elaboration nudge) on nuanced choices, and reserve full free-form prose for only 1–2 core story questions. | Stages 1, 2, 3, 4 | Medium; fast turns |
-| **EARS Compiler** | `skills/ears-compiler` | Converts answers into deterministic EARS specs (1-to-1 per capability), Ubiquitous Language glossaries, Out-of-Scope lists, and Given/When/Then skeletons. | Stages 1, 2, 3 | Medium; structured |
+| **Socratic Interviewer** | `skills/socratic-interviewer` | Short, plain-English product interviews (max 4 brief questions/turn, zero unprompted jargon)—asking only about user intent (`ask_user`) while leaving technical plumbing (`agent_derived`) to the agents. | Stages 1, 2, 3, 4 | Medium; fast turns |
+| **EARS Compiler** | `skills/ears-compiler` | Translates everyday user answers into deterministic EARS specs (1-to-1 per capability), Ubiquitous Language glossaries, Out-of-Scope lists, and Given/When/Then skeletons on disk. | Stages 1, 2, 3 | Medium; structured |
 | **Constraint Auditor** | `skills/constraint-auditor` | Red-teams artifacts against `01_constraints.yaml` (runtime/hardware, privacy, latency, budget) with pass/fail citations. | Stages 2, 4, 6, 8 | High; zero-temp |
 | **Contract Synthesizer** | `skills/contract-synthesizer` | Emits zero-implementation types, protocols, gradual type stubs, or runtime schemas (`Pydantic`, `Zod`, JSON Schema) plus API/UI state & telemetry schemas. | Stages 5, 8 (Tier 2) | Medium-High; compiler/schema-checked |
 | **Clean-Room Adversary** | `skills/cleanroom-adversary` | **Cross-Vendor (Vendor B).** Generates unit/integration tests and LLM eval datasets strictly from contracts + EARS specs. | Stages 6A, 8 (Regressions) | High; **Vendor B** |
@@ -113,33 +113,31 @@ All 8 skills (1 top-level orchestrator + 7 stage specialists) follow the open **
 
 ## End-to-End Walkthrough
 
-With `asep-orchestrator` linked, you do **not** need to memorize internal skill names, pick a tech stack upfront, or run manual file locks.
+With `asep-orchestrator` linked, you do **not** need to memorize internal skill names, understand engineering jargon, pick a tech stack upfront, or run manual file locks.
 
-### 1. One-Time Setup & Project Init
+### 1. One-Time Setup
 ```bash
 # One-time install: clones into ~/.asep and links all 8 skills across your LLM CLIs & IDEs
 curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh
 ```
 
-*(Or initialize a project in the same command: `curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- receipt-split && cd receipt-split`)*
-
 ### 2. Kick Off the Interview (Stages 1–4)
-Open your CLI or app-based harness (e.g., `claude`, Cursor, Codex, or Gemini CLI) in `receipt-split` and initiate ASEP with your idea:
+Open your CLI or app-based harness (e.g., `claude`, Cursor, Codex, or Gemini CLI) in your project directory and initiate ASEP with your idea:
 ```text
 Use ASEP to build me an app that splits dinner receipts.
 ```
 `asep-orchestrator` activates automatically and drives Stages 1–4:
-- **Fast Defaults + Guided Expansion:** Most questions use multiple-choice options and concrete defaults (`[DEFAULTABLE]`), nuanced product/domain items use **Guided Expansion** (`[GUIDED_EXPANSION]`—giving a recommended option *plus* a quick nudge inviting you to elaborate on twists like shared dishes or uneven splits), and only 1–2 core user-story questions (`[OPEN_ENDED]`, when your initial prompt is a bare one-liner) ask you to briefly explain the scenario in your own words.
-- **Per-Capability Depth & Deferred Stack:** Iterates across **every** capability in `/specs/02_capabilities.yaml` to lock `/specs/03_business_logic/*.ears.md`. Because no tech stack was specified, Stage 4 recommends and justifies one, runs `constraint-auditor`, and pauses at `STOP & INTERROGATE` until you reply `APPROVE`.
+- **Plain Everyday Questions (Zero Jargon):** Asks short, 1-sentence questions about **product intent** (who uses it, v1 scope, how tricky situations like shared dishes should feel)—never quizzing you on `p95` latency, memory reserves, confidence floats, or telemetry paths. Most questions offer fast recommended defaults, paired with a quick nudge to expand where custom preferences matter.
+- **Human Bullet Summaries, Machine Schemas on Disk:** Confirms each stage with a short plain-English bullet summary + immediate confirmation prompt, then silently compiles formal YAML/EARS specs (`/specs/01*–04*`), recommends a stack if you didn't name one, and verifies constraints via `constraint-auditor` before starting the build.
 
 ### 3. Automated Contracts, Blinded Testing & Implementation (Stages 5–7)
-Once you reply `APPROVE` at Stage 4, the orchestrator runs Stages 5–7 autonomously:
+Once you confirm the Stage 4 plan, the orchestrator runs Stages 5–7 autonomously:
 1. **Stage 5 (Contracts + Auto-Lock):** Synthesizes `/contracts/*`, verifies standalone type/schema checks exit `0`, and runs `asep-gate lock-contracts` (recording SHA-256 hashes in `.asep/lock.json`, setting `chmod a-w`, and installing a git `pre-commit` tamper guard).
 2. **Stage 6A & 6B (Blinded Two-Vendor Split):** Dispatches **Vendor B** (`codex` or `gemini` via `cleanroom-adversary`) on `/specs/01*–03*` + `/contracts/*` ONLY to build `/tests/*` + `/evals/*` and immediately locks them via `asep-gate lock-verification`, while **Vendor A** (`dag-planner`) writes `/specs/06_plan_dag.yaml` blind to test bodies.
-3. **Stage 7 (Parallel Build + Tamper Check):** Implements `/src/*` across parallel tracks until 100% green, then runs `asep-gate verify`—hard-failing if a single byte in `contracts/`, `tests/`, or `evals/` was altered. *(If a missing spec rule blocks coding, it pauses and asks a single targeted clarification question via an `UPSTREAM_DEFECT_TICKET` rather than guessing.)*
+3. **Stage 7 (Parallel Build + Tamper Check):** Implements `/src/*` across parallel tracks until 100% green, then runs `asep-gate verify`—hard-failing if a single byte in `contracts/`, `tests/`, or `evals/` was altered. *(If a missing spec rule blocks coding, it pauses and asks a single plain-English clarification question via an `UPSTREAM_DEFECT_TICKET` rather than guessing.)*
 
 ### 4. Confirm Automatic Continuous Triage (Stage 8)
-When Stage 7 passes, the orchestrator asks once to confirm your telemetry sink path from `/specs/04_telemetry_schema.yaml` (e.g., `./logs/otel-traces.jsonl`) and starts the background watcher (or generates a scheduled GitHub Action):
+When Stage 7 passes, the orchestrator asks in plain English whether to enable automatic background health monitoring and starts the watcher (or generates a scheduled GitHub Action):
 ```bash
 # Started automatically upon confirmation (or run manually for CI/cron setups):
 asep-triage --init --project . --vendor-a-cmd "claude -p" --github-action
@@ -156,11 +154,11 @@ New latency breaches, runtime errors, and CVE alerts are continuously harvested 
 2. **Precedence Law:** Resolve all trade-offs in strict order:
    `Hard Constraints > Security/Privacy > Goal > Business Logic > Interface Contracts > Architectural Simplicity`.
    *(Hard Constraints and Security/Privacy bound what is permissible; the Goal outranks downstream logic and derived contracts. If a locked Interface Contract conflicts with the Goal or Business Logic during Stage 7, workers still may not silently edit `/contracts/*`—they halt and emit an `UPSTREAM_DEFECT_TICKET` so the contract is regenerated cleanly.)*
-3. **Balanced Interview Styles & Human Bandwidth Conservation:**
-   - Ask questions ONLY in `[INTERVIEW]` modes (Stages 1–4 or defect-ticket recovery) using `socratic-interviewer` (max **4 questions per turn**, iterating across turns until `ambiguity_score == 0`).
-   - Default to **`[DEFAULTABLE]`** (~75% of items: multiple-choice options and concrete `"accept defaults"` values), use **`[GUIDED_EXPANSION]`** (~20%: concrete starting options paired with a brief nudge inviting the user to expand on nuances), and reserve **`[OPEN_ENDED]`** sparingly (at most 1–2 questions when an ultra-brief prompt hasn't described the core user story yet).
-   - Never ask the human to pick a stack if they don't have a preference, write boilerplate, or review passing code unless an `[EXCEPTION_TRIGGER]` fires.
-4. **Automated Upstream Defect Recovery:** During `[AUTONOMOUS]` stages (5, 6A, 6B, 7), if an ambiguity prevents deterministic output, halt the track and emit an `UPSTREAM_DEFECT_TICKET`. `asep-orchestrator` routes a single delta question via `socratic-interviewer`, unlocks via `asep-gate.sh unlock --reason <ticket>`, updates upstream specs/contracts/tests, re-locks, and resumes.
+3. **Plain-Language Interviews & Silent Engineering Translation:**
+   - Ask questions ONLY in `[INTERVIEW]` modes (Stages 1–4 or defect-ticket recovery) using `socratic-interviewer` (max **4 short, 1-sentence questions per turn**, zero unprompted engineering jargon).
+   - Separate **`ask_user`** product intent (who uses it, workflow, v1 boundaries, tricky UX cases) from **`agent_derived`** engineering plumbing (`p95` bounds, memory math, CamelCase glossary nouns, numeric thresholds, storage/process topology, OpenTelemetry paths)—agents derive `agent_derived` values silently unless the user volunteered technical preferences.
+   - **Never dump raw YAML or formal EARS schemas into chat for human review.** Summarize each stage's meaningful takeaways as concise plain-English bullet points and **immediately** prompt the user in the same turn to confirm or type changes; write the formal schemas directly to `/specs/*` on disk upon confirmation.
+4. **Automated Upstream Defect Recovery:** During `[AUTONOMOUS]` stages (5, 6A, 6B, 7), if an ambiguity prevents deterministic output, halt the track and emit an `UPSTREAM_DEFECT_TICKET`. `asep-orchestrator` asks a single plain-English delta question via `socratic-interviewer`, unlocks via `asep-gate.sh unlock --reason <ticket>`, updates upstream specs/contracts/tests, re-locks, and resumes.
 5. **Defense-in-Depth Clean-Room Locks (`scripts/asep-gate.sh`):** Enforce clean-room integrity mechanically—combining `chmod -R a-w` (instant fail-fast on accidental edits), `.asep/lock.json` SHA-256 manifest verification, and a git `pre-commit` guard on `/contracts/*`, `/tests/*`, and `/evals/*` (excluding `/evals/candidates/`).
 
 ---
@@ -169,13 +167,9 @@ New latency breaches, runtime errors, and CVE alerts are continuously harvested 
 - **Mode:** `[INTERVIEW]` → `socratic-interviewer` + `ears-compiler`
 - **Artifacts:** `/specs/01_goal.yaml`, `/specs/01_constraints.yaml`
 - **Protocol:**
-  1. Start from any raw prompt—even a single sentence. If the core scenario wasn't explained yet, ask a brief `[OPEN_ENDED]` walkthrough question alongside concrete options for **Target Actors / Collaboration Model** (`[GUIDED_EXPANSION]`), **Target Surface / Form Factor** (`[DEFAULTABLE]`), and **Out-of-Scope** non-goals (`[GUIDED_EXPANSION]`).
-  2. Probe four adaptive Constraint buckets (`[DEFAULTABLE]` multiple-choice/defaults proposed when unspecified):
-     - *Runtime & Compute Envelope* (browser/mobile/hosting limits OR local OS/RAM/VRAM/NPU minimums)
-     - *Privacy, Data & Residency* (local-only vs. cloud LLM permitted, upload/PII retention)
-     - *Latency & Cost Budgets* (p95 response ceilings, max API spend/session)
-     - *Mandated Stack/Ecosystem* (**optional**—defaults to `deferred_to_stage_4` when unspecified)
-- **Exit Gate:** User confirms summarized `01_goal.yaml` and `01_constraints.yaml`.
+  1. Start from any raw prompt—even a single sentence. Ask short, plain-English questions only on **`ask_user`** items: core walkthrough (if unclear), who uses it, where it runs (web, desktop, mobile, CLI), v1 scope vs. later phases, and privacy/cost comfort (e.g., local-only vs. small cloud AI budget).
+  2. Derive **`agent_derived`** engineering guardrails (`p95` latency targets, host/runtime memory reserves, and `deferred_to_stage_4` stack if unspecified) silently inside `01_constraints.yaml` without quizzing the user on technical numbers.
+- **Exit Gate:** Present a concise plain-English bullet summary of **Goal** and meaningful **Constraints** (never raw YAML) paired **in the same turn** with a prompt to confirm or type changes; once confirmed, write `01_goal.yaml` and `01_constraints.yaml` to `/specs/` and start Stage 2.
 - **Example:**
   - *Goal:* Provide real-time, relevant context from connected sources based on live conversation topics (<2s latency from topic shift to visual cue).
   - *Constraints:* macOS with >=24GB RAM and >=16-core NPU; hybrid local/cloud LLMs permitted; audio buffers never persisted to disk unless explicitly enabled.
@@ -184,10 +178,8 @@ New latency breaches, runtime errors, and CVE alerts are continuously harvested 
 - **Mode:** `[INTERVIEW]` → `socratic-interviewer` + `constraint-auditor`
 - **Artifacts:** `/specs/02_glossary.yaml`, `/specs/02_capabilities.yaml`
 - **Protocol:**
-  1. Decompose the Goal into non-technical logical capabilities (`[GUIDED_EXPANSION]`—proposing the breakdown and inviting tweaks) covering the entire Stage 1 user journey.
-  2. Define the **Ubiquitous Domain Glossary**, **Data Lifecycle & Persistence Scope** (ephemeral vs. saved state, editability, locale/currency), and **External Touchpoints** (`[DEFAULTABLE]`).
-  3. Interview only where domain or lifecycle boundaries remain ambiguous.
-  4. Run `constraint-auditor` to verify zero violations against `01_constraints.yaml`.
+  1. Propose a plain-English list of main features (`ask_user`) and check saved-data/integration expectations.
+  2. Silently derive the **Ubiquitous Domain Glossary** (`02_glossary.yaml`) and module handoff boundaries (`02_capabilities.yaml`), verified against `01_constraints.yaml` by `constraint-auditor`.
 - **Example:**
   - *Capabilities:* Audio Capture, Live Topic Extraction, Source Topic Matching, Context Distillation, Non-Intrusive Context Presentation.
   - *Glossary:* `Session`, `Utterance`, `TopicBrief`, `AcceptedVocabulary`, `ConnectedSource`.
@@ -196,25 +188,19 @@ New latency breaches, runtime errors, and CVE alerts are continuously harvested 
 - **Mode:** `[INTERVIEW]` → `socratic-interviewer` + `ears-compiler`
 - **Artifacts:** `/specs/03_business_logic/*.ears.md` (**1 file per capability in `02_capabilities.yaml`**)
 - **Protocol:**
-  1. Loop **capability-by-capability** over `02_capabilities.yaml`, drafting deterministic EARS rules:
-     - *Ubiquitous:* `THE <component> SHALL <behavior>.`
-     - *Event-Driven:* `WHEN <event>, THE <component> SHALL <response> WITHIN <bound>.`
-     - *Unwanted/Error:* `IF <fault>, THEN THE <component> SHALL <fallback>.`
-  2. For *every* capability, use `[GUIDED_EXPANSION]` (proposing sensible domain rules/math and human-review states while nudging the user to elaborate on custom edge cases) and `[DEFAULTABLE]` (thresholds, rounding, timeouts, fallbacks) until zero gaps remain.
-  3. Append non-technical **Acceptance Skeletons** (`GIVEN / WHEN / THEN`) to serve as the constitution for Stage 6A tests and evals.
+  1. Check everyday product behavior and unclear-input UX (`ask_user`) across capabilities in plain English (proposing sensible defaults and inviting custom preferences).
+  2. Silently translate answers via `ears-compiler` (`agent_derived`) into deterministic EARS rules (`THE/WHEN/IF ... SHALL ...`), numeric tolerances/timeouts, and `GIVEN / WHEN / THEN` acceptance skeletons in `/specs/03_business_logic/*.ears.md`.
 - **Example:**
   - `WHEN a live conversation utterance matches a ConnectedSource topic above threshold, THE Presentation layer SHALL visually highlight the matched topic chip and expose expandable source context on click without stealing active window focus.`
 
 ### Stage 4: Architecture & System Topology
-- **Mode:** `[SYNTHESIS -> TASTE INTERVIEW -> MANDATORY USER INTERROGATION GATE]`
+- **Mode:** `[SYNTHESIS -> PLAIN-ENGLISH PLAN CHECK]`
 - **Skills:** High-reasoning model (`effort: high`) + `socratic-interviewer` + `constraint-auditor`
 - **Artifacts:** `/specs/04_architecture.md`, `/specs/04_telemetry_schema.yaml`
 - **Protocol:**
-  1. Synthesize tech stack (selecting and justifying the optimal stack if `deferred_to_stage_4`), process isolation, UI/API state boundaries, security boundaries, model routing, and **mandatory OpenTelemetry/structured logging schemas** (including sink path for Stage 8).
-  2. **Taste Interview:** Present concrete `[DEFAULTABLE]` options/recommendations for high-leverage trade-offs (stack confirmation, storage topology, dependencies).
-  3. Run `constraint-auditor` and attach a Constraint Compliance Matrix.
-  4. **Mandatory User Interrogation Gate:** Pause and prompt:
-     > *"STOP & INTERROGATE: Challenge this architecture before code contracts lock. Verify: (1) Does any component violate hardware/privacy/cost limits? (2) Are model timeout/hang fallbacks acceptable? (3) Do you reject any chosen dependency or stack choice? Reply APPROVE or challenge any item."*
+  1. Synthesize tech stack (selecting and justifying the optimal stack if `deferred_to_stage_4`), process isolation, UI/API state boundaries, security boundaries, model routing, and **mandatory OpenTelemetry/structured logging schemas** (including default sink path for Stage 8).
+  2. Run `constraint-auditor` automatically against `01_constraints.yaml` and write the Constraint Compliance Matrix into `04_architecture.md` (blocking and surfacing plain-English options only if a constraint fails).
+  3. **Plain-English Plan Check:** Present a short, jargon-free bullet summary of how the app will be built and run (mentioning the chosen stack in 1 simple line so technical users can override it if desired) paired immediately with a prompt to **Confirm & start building** or request changes.
 - **Example:**
   - Native Swift on Apple Silicon (M5 Max target); isolated actors/processors for low-latency Speech Recognition vs. async Data Lookup; custom fine-tuned local SLM with cloud fallback; structured latency + eval confidence telemetry emitted per utterance window.
 
