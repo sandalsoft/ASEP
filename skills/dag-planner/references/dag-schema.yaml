@@ -1,6 +1,6 @@
 dag_plan_schema:
-  version: "1.0"
-  precedence_applied: "Constraints > Security > Contracts > Goal > BusinessLogic > Simplicity"
+  version: "1.1"
+  precedence_applied: "HardConstraints > SecurityPrivacy > Goal > BusinessLogic > InterfaceContracts > ArchitecturalSimplicity"
   tracks:
     - id: "TRACK-A"
       name: string

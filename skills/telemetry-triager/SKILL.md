@@ -19,8 +19,8 @@ Power the continuous autonomous feedback loop while enforcing a strict 3-Tier Bl
    - **Tier 1 (Autonomous Execution):** Fix stays strictly within `/src/*`, prompts, model routing config, or dependency patch versions. `/contracts/*`, `/tests/*`, and `/evals/*` remain untouched and 100% green.
    - **Tier 2 (Human-Approved PR):** Telemetry proves current Architecture (Stage 4) or Interface Contracts (Stage 5) cannot meet constraints. Draft PR branch, trigger Vendor B `cleanroom-adversary` for new tests, and nudge human.
    - **Tier 3 (Read-Only Product Insight):** Behavioral data suggests Goal, Capabilities, or Business Logic (Stages 1–3) should change. **NEVER** self-modify Stages 1–3; emit a concise Product Insight Brief.
-2. **Constraint Re-Audit:** Every Tier 1 or Tier 2 remediation MUST pass `constraint-auditor` before merge/PR.
-3. **Shadow Eval Harvesting:** For every production failure or latency outlier, emit an anonymized fixture candidate into `/evals/candidates/` so Vendor B can promote it into the locked regression suite.
+2. **Constraint & Lock Re-Audit:** Every Tier 1 or Tier 2 remediation MUST pass `constraint-auditor` before merge/PR, and Tier 1 auto-patches MUST pass `scripts/asep-gate.sh verify --project .` proving locked contracts/tests/evals were untouched.
+3. **Automated Continuous Loop & Shadow Eval Harvesting:** Invoked automatically on new telemetry batches by `scripts/asep-triage.py` (`--watch` daemon or CI cron) once confirmed by the user after Stage 7. Every production failure or latency outlier is PII-scrubbed and appended to `/evals/candidates/` so Vendor B can promote it into the locked regression suite.
 4. **Anti-Goodhart Guardrail:** Never propose weakening a threshold, disabling an assertion, or loosening a rubric to make a failing eval pass.
 
 ## Output Format

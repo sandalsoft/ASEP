@@ -23,7 +23,7 @@ Eliminate correlated single-model blind spots and teaching-to-the-test by genera
    - **LLM Eval Suites (`/evals/datasets/*.jsonl` + `/evals/rubrics.yaml`):** Golden input/output fixtures, adversarial hallucination traps, off-topic distractors, and latency/cost assertions for every non-deterministic AI capability.
 3. **Traceability:** Every test function and eval row MUST cite its upstream EARS requirement ID (e.g., `REQ-PRES-001`).
 4. **Verifiable Skeletons:** Tests MUST pass standalone static or schema verification against `/contracts/*` (e.g., native compiler, `pyright`/`mypy --strict`, `tsc --checkJs --noEmit`, or schema/import dry-run; expected to fail at runtime with `UnimplementedError`/`NotImplementedError` until Stage 7 implements them).
-5. **Write-Lock Reminder:** Flag output directories `/tests/*` and `/evals/*` as read-only for Stage 7 coding agents.
+5. **Automated Clean-Room Write-Lock:** Immediately upon passing verification against `/contracts/*`, execute `scripts/asep-gate.sh lock-verification --project .` so `/tests/*` and `/evals/*` (excluding `/evals/candidates/`) are SHA-256 hashed in `.asep/lock.json` and `chmod a-w` locked before Stage 7 begins.
 
 ## Reference
 See `references/cleanroom-protocol.md` for JSONL eval formats and Hearsay test assertions.

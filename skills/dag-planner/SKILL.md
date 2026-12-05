@@ -21,7 +21,7 @@ Produce a deterministic, parallelizable execution graph (`/specs/06_plan_dag.yam
 3. **Exclusive File Ownership:** Every file path under `/src/*` MUST belong to at most ONE track so parallel coding agents never collide.
 4. **First-Class Observability:** Every track MUST include explicit tasks to emit the structured logs and OpenTelemetry spans defined in `/specs/04_telemetry_schema.yaml`.
 5. **Reasoning Calibration:** Use `high` reasoning effort—avoid `xhigh` speculative over-abstraction. Prefer direct, idiomatic implementations over unnecessary factory layers.
-6. **Circuit Breaker (Zero Guessing):** If any required behavior is missing or contradictory across Stages 1–5, DO NOT invent a workaround and DO NOT ask chatty questions. Halt and emit an `UPSTREAM_DEFECT_TICKET` matching `references/dag-schema.yaml`.
+6. **Circuit Breaker (Zero Guessing):** If any required behavior is missing or contradictory across Stages 1–5, DO NOT invent a workaround and DO NOT ask ad-hoc chat questions directly. Halt and emit an `UPSTREAM_DEFECT_TICKET` matching `references/dag-schema.yaml` so `asep-orchestrator` can route a targeted delta question through `socratic-interviewer`, unlock/update the exact upstream artifact, and resume cleanly.
 
 ## Output Format
 Emit `/specs/06_plan_dag.yaml` strictly matching `references/dag-schema.yaml`.

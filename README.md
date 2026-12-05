@@ -83,81 +83,57 @@ flowchart TD
 
 Rather than relying on monolithic system prompts or ad-hoc chat instructions that degrade over long sessions, ASEP decomposes engineering into specialized, stage-gated skills—enforcing strict role isolation (such as Vendor B testing blind to Vendor A's code), loading only the rubrics and schemas required for the active stage to prevent context bloat, and guaranteeing repeatable behavior across any LLM vendor without rewriting prompts.
 
-All 7 skills follow the open **Agent Skills** directory standard (`SKILL.md` with YAML frontmatter + `references/` + `tests/`), allowing reuse across Claude Code, Codex, Gemini CLI, Cursor, and custom orchestrators.
+All 8 skills (1 top-level orchestrator + 7 stage specialists) follow the open **Agent Skills** directory standard (`SKILL.md` with YAML frontmatter + `references/` + `tests/`), allowing reuse across Claude Code, Codex, Gemini CLI, Cursor, and custom orchestrators.
 
 | Skill | Directory | Core Responsibility | Reused Across Stages | Reasoning Profile |
 | :--- | :--- | :--- | :--- | :--- |
-| **Socratic Interviewer** | `skills/socratic-interviewer` | Bounded, high-signal interviews (max 4 questions/turn) with concrete defaults and zero-ambiguity exit rubrics. | Stages 1, 2, 3, 4 | Medium; fast turns |
-| **EARS Compiler** | `skills/ears-compiler` | Converts prose into deterministic EARS rules, Ubiquitous Language glossaries, Out-of-Scope lists, and Given/When/Then skeletons. | Stages 1, 2, 3 | Medium; structured |
-| **Constraint Auditor** | `skills/constraint-auditor` | Red-teams artifacts against `01_constraints.yaml` (hardware, privacy, latency, budget) with pass/fail citations. | Stages 2, 4, 6, 8 | High; zero-temp |
-| **Contract Synthesizer** | `skills/contract-synthesizer` | Emits zero-implementation types, protocols, gradual type stubs, or runtime schemas (`Pydantic`, `Zod`, JSON Schema) plus error & telemetry definitions. | Stages 5, 8 (Tier 2) | Medium-High; compiler/schema-checked |
+| **ASEP Orchestrator** | `skills/asep-orchestrator` | **Entry-point skill.** Sequences Stages 1–8 from a plain-English idea—automating interviews, locks (`asep-gate.sh`), Vendor B handoffs, defect recovery, and Stage 8 triage setup. | Stages 1–8 | High; coordinator |
+| **Socratic Interviewer** | `skills/socratic-interviewer` | Multi-round interviews (max 4 questions/turn) that default to multiple-choice & concrete defaults, use **Guided Expansion** (proposed options + elaboration nudge) on nuanced choices, and reserve full free-form prose for only 1–2 core story questions. | Stages 1, 2, 3, 4 | Medium; fast turns |
+| **EARS Compiler** | `skills/ears-compiler` | Converts answers into deterministic EARS specs (1-to-1 per capability), Ubiquitous Language glossaries, Out-of-Scope lists, and Given/When/Then skeletons. | Stages 1, 2, 3 | Medium; structured |
+| **Constraint Auditor** | `skills/constraint-auditor` | Red-teams artifacts against `01_constraints.yaml` (runtime/hardware, privacy, latency, budget) with pass/fail citations. | Stages 2, 4, 6, 8 | High; zero-temp |
+| **Contract Synthesizer** | `skills/contract-synthesizer` | Emits zero-implementation types, protocols, gradual type stubs, or runtime schemas (`Pydantic`, `Zod`, JSON Schema) plus API/UI state & telemetry schemas. | Stages 5, 8 (Tier 2) | Medium-High; compiler/schema-checked |
 | **Clean-Room Adversary** | `skills/cleanroom-adversary` | **Cross-Vendor (Vendor B).** Generates unit/integration tests and LLM eval datasets strictly from contracts + EARS specs. | Stages 6A, 8 (Regressions) | High; **Vendor B** |
 | **DAG Planner** | `skills/dag-planner` | Produces a zero-cycle, file-exclusive Directed Acyclic Graph (DAG) of parallel implementation tracks. | Stages 6B, 8 (Re-plan) | High; **Vendor A** |
-| **Telemetry Triager** | `skills/telemetry-triager` | Classifies runtime traces, eval regressions, and CVEs into Tier 1, 2, or 3 blast-radius actions. | Stage 8 | Medium; tool-grounded |
+| **Telemetry Triager** | `skills/telemetry-triager` | Classifies runtime traces, eval regressions, and CVEs into Tier 1, 2, or 3 blast-radius actions via `asep-triage.py`. | Stage 8 | Medium; tool-grounded |
 
 ---
 
 ## Quickstart Example
 
-ASEP coordinates **two separate LLM vendors** (for example, **Claude Code** as Vendor A and **Codex / Gemini CLI** as Vendor B) around locked files in your project repository—never chat history.
+With `asep-orchestrator` linked, you do **not** need to memorize skill names, pick a tech stack upfront, or run manual file locks.
 
-### 1. Link Skills & Initialize Your Project
+### 1. One-Time Setup & Project Init
 ```bash
-# One-time setup: expose the 7 ASEP skills to ~/.claude/skills, ~/.codex/skills, ~/.gemini/skills, etc.
+# Expose all 8 ASEP skills to ~/.claude/skills, ~/.codex/skills, ~/.gemini/skills, etc.
 ./scripts/link-skills.sh
 
-# Create your target project repository
-mkdir secret-scrub && cd secret-scrub && git init
+# Create an empty repository for your app
+mkdir receipt-split && cd receipt-split && git init
 ```
 
-### 2. Stages 1–4: Interactive Spec & Architecture Lock (Vendor A)
-Start Vendor A (`claude`) to clarify intent in bounded turns (max 4 questions/turn with proposed defaults) and lock upstream specs:
+### 2. Start With a Plain-English Prompt (Stages 1–4)
+Open your primary CLI (Vendor A, e.g., `claude`) and describe the problem in your own words:
 ```text
-Use socratic-interviewer, ears-compiler, and constraint-auditor to run ASEP Stages 1–4
-for "secret-scrub": a macOS menu-bar utility that redacts API keys from clipboard text
-within 50ms p95, 100% offline, <50MB RAM, written in Swift.
+Build me an app that splits dinner receipts.
 ```
-- Reply `"accept defaults"` (or override specifics) at each stage gate to write `/specs/01_goal.yaml`, `/specs/01_constraints.yaml`, `/specs/02_glossary.yaml`, `/specs/02_capabilities.yaml`, and `/specs/03_business_logic/*.ears.md`.
-- At **Stage 4**, review the `Constraint Compliance Matrix`, challenge any trade-offs at the `STOP & INTERROGATE` prompt, and reply `APPROVE` to lock `/specs/04_architecture.md` and `/specs/04_telemetry_schema.yaml`.
+`asep-orchestrator` activates automatically and drives Stages 1–4:
+- **Fast Defaults + Guided Expansion:** Most questions use multiple-choice options and concrete defaults (`[DEFAULTABLE]`), nuanced product/domain items use **Guided Expansion** (`[GUIDED_EXPANSION]`—giving a recommended option *plus* a quick nudge inviting you to elaborate on twists like shared dishes or uneven splits), and only 1–2 core user-story questions (`[OPEN_ENDED]`, when your initial prompt is a bare one-liner) ask you to briefly explain the scenario in your own words.
+- **Per-Capability Depth & Deferred Stack:** Iterates across **every** capability in `/specs/02_capabilities.yaml` to lock `/specs/03_business_logic/*.ears.md`. Because no tech stack was specified, Stage 4 recommends and justifies one, runs `constraint-auditor`, and pauses at `STOP & INTERROGATE` until you reply `APPROVE`.
 
-### 3. Stage 5: Synthesize & Verify Interface Contracts (Vendor A)
-Generate zero-implementation contracts (types/protocols in compiled languages, or gradual type stubs/runtime schemas in dynamic languages) and verify them standalone:
-```text
-Use contract-synthesizer to run ASEP Stage 5 from /specs/* into /contracts/* and verify standalone checks pass.
-```
+### 3. Automated Contracts, Blinded Testing & Implementation (Stages 5–7)
+Once you reply `APPROVE` at Stage 4, the orchestrator runs Stages 5–7 autonomously:
+1. **Stage 5 (Contracts + Auto-Lock):** Synthesizes `/contracts/*`, verifies standalone type/schema checks exit `0`, and runs `scripts/asep-gate.sh lock-contracts` (recording SHA-256 hashes in `.asep/lock.json`, setting `chmod a-w`, and installing a git `pre-commit` tamper guard).
+2. **Stage 6A & 6B (Blinded Two-Vendor Split):** Dispatches **Vendor B** (`codex` or `gemini` via `cleanroom-adversary`) on `/specs/01*–03*` + `/contracts/*` ONLY to build `/tests/*` + `/evals/*` and immediately locks them via `scripts/asep-gate.sh lock-verification`, while **Vendor A** (`dag-planner`) writes `/specs/06_plan_dag.yaml` blind to test bodies.
+3. **Stage 7 (Parallel Build + Tamper Check):** Implements `/src/*` across parallel tracks until 100% green, then runs `scripts/asep-gate.sh verify`—hard-failing if a single byte in `contracts/`, `tests/`, or `evals/` was altered. *(If a missing spec rule blocks coding, it pauses and asks a single targeted clarification question via an `UPSTREAM_DEFECT_TICKET` rather than guessing.)*
 
-### 4. Stage 6: Blinded Cross-Vendor Split (Run in Parallel)
-Run **Vendor B** (tests/evals) and **Vendor A** (implementation DAG) in separate sessions so neither sees the other's work:
-
-```text
-# Session 1 — Stage 6A (Vendor B: e.g., codex or gemini)
-Use cleanroom-adversary on /specs/01*, /specs/02*, /specs/03*, and /contracts/* ONLY
-(do NOT read 04_architecture.md or 06_plan_dag.yaml). Generate unit/integration tests
-in /tests/* and eval fixtures in /evals/*, and verify they type/schema-check against /contracts/*.
-```
-
-```text
-# Session 2 — Stage 6B (Vendor A: e.g., claude, effort: high)
-Use dag-planner on /specs/* and /contracts/* ONLY (do NOT read /tests/* or /evals/*)
-to generate a file-exclusive parallel implementation plan at /specs/06_plan_dag.yaml.
-```
-
-### 5. Stage 7: Write-Lock Verification & Implement Autonomously (Vendor A)
-Enforce clean-room integrity via filesystem permissions, then let Vendor A implement each DAG track until 100% green:
+### 4. Confirm Automatic Continuous Triage (Stage 8)
+When Stage 7 passes, the orchestrator asks once to confirm your telemetry sink path from `/specs/04_telemetry_schema.yaml` (e.g., `./logs/otel-traces.jsonl`) and starts the background watcher (or generates a scheduled GitHub Action):
 ```bash
-chmod -R a-w contracts tests evals
+# Started automatically upon confirmation (or run manually for CI/cron setups):
+python3 /path/to/ASEP/scripts/asep-triage.py --init --project . --vendor-a-cmd "claude -p" --github-action
+python3 /path/to/ASEP/scripts/asep-triage.py --watch --project . --daemon
 ```
-```text
-Execute ASEP Stage 7 following /specs/06_plan_dag.yaml into /src/*. Iterate until all
-locked /tests/* and /evals/* pass. Do not modify /contracts/*, /tests/*, or /evals/*.
-```
-
-### 6. Stage 8: Continuous Telemetry Triage (Post-Release)
-Feed production OpenTelemetry traces, eval scores, or CVE alerts back into the bounded feedback loop:
-```text
-Use telemetry-triager and constraint-auditor on ./logs/otel-traces.json against /specs/01_constraints.yaml.
-```
-- **Tier 1** fixes (`/src/*`, model routing, patch CVEs) auto-remediate against locked Stage 6A tests; **Tier 2** (`/contracts/*` or architecture changes) opens a human-reviewed PR; **Tier 3** emits a read-only Product Insight Brief without touching Stages 1–3.
+New latency breaches, runtime errors, and CVE alerts are continuously harvested into PII-scrubbed `/evals/candidates/` and routed into **Tier 1** (auto-patch `/src/*` verified by `asep-gate.sh verify`), **Tier 2** (human PR for contract/architecture diffs), or **Tier 3** (read-only product insight brief).
 
 ---
 
@@ -168,52 +144,51 @@ Use telemetry-triager and constraint-auditor on ./logs/otel-traces.json against 
 2. **Precedence Law:** Resolve all trade-offs in strict order:
    `Hard Constraints > Security/Privacy > Goal > Business Logic > Interface Contracts > Architectural Simplicity`.
    *(Hard Constraints and Security/Privacy bound what is permissible; the Goal outranks downstream logic and derived contracts. If a locked Interface Contract conflicts with the Goal or Business Logic during Stage 7, workers still may not silently edit `/contracts/*`—they halt and emit an `UPSTREAM_DEFECT_TICKET` so the contract is regenerated cleanly.)*
-3. **Human Bandwidth Conservation:**
-   - Ask questions ONLY in `[INTERVIEW]` modes using `socratic-interviewer`.
-   - Batch questions (max 4 per turn), propose sensible defaults for each, and stop once acceptance criteria are testable.
-   - Never ask the human to write boilerplate, wire glue code, or review passing code unless an `[EXCEPTION_TRIGGER]` fires.
-4. **Upstream Defect Escalation:** During `[AUTONOMOUS]` stages (5, 6A, 6B, 7), if an ambiguity prevents deterministic output, halt the track and emit an `UPSTREAM_DEFECT_TICKET` citing the exact missing rule in Stages 1–4.
-5. **Filesystem Write-Locks:** Enforce clean-room integrity via OS/container permissions—Stage 7 coding agents must have **read-only** access to `/contracts/*`, `/tests/*`, and `/evals/*`.
+3. **Balanced Interview Styles & Human Bandwidth Conservation:**
+   - Ask questions ONLY in `[INTERVIEW]` modes (Stages 1–4 or defect-ticket recovery) using `socratic-interviewer` (max **4 questions per turn**, iterating across turns until `ambiguity_score == 0`).
+   - Default to **`[DEFAULTABLE]`** (~75% of items: multiple-choice options and concrete `"accept defaults"` values), use **`[GUIDED_EXPANSION]`** (~20%: concrete starting options paired with a brief nudge inviting the user to expand on nuances), and reserve **`[OPEN_ENDED]`** sparingly (at most 1–2 questions when an ultra-brief prompt hasn't described the core user story yet).
+   - Never ask the human to pick a stack if they don't have a preference, write boilerplate, or review passing code unless an `[EXCEPTION_TRIGGER]` fires.
+4. **Automated Upstream Defect Recovery:** During `[AUTONOMOUS]` stages (5, 6A, 6B, 7), if an ambiguity prevents deterministic output, halt the track and emit an `UPSTREAM_DEFECT_TICKET`. `asep-orchestrator` routes a single delta question via `socratic-interviewer`, unlocks via `asep-gate.sh unlock --reason <ticket>`, updates upstream specs/contracts/tests, re-locks, and resumes.
+5. **Defense-in-Depth Clean-Room Locks (`scripts/asep-gate.sh`):** Enforce clean-room integrity mechanically—combining `chmod -R a-w` (instant fail-fast on accidental edits), `.asep/lock.json` SHA-256 manifest verification, and a git `pre-commit` guard on `/contracts/*`, `/tests/*`, and `/evals/*` (excluding `/evals/candidates/`).
 
 ---
 
-### Stage 1: Goal & Constraints (North Star & Guardrails)
+### Stage 1: Goal, Surface, Journey & Constraints (North Star & Guardrails)
 - **Mode:** `[INTERVIEW]` → `socratic-interviewer` + `ears-compiler`
 - **Artifacts:** `/specs/01_goal.yaml`, `/specs/01_constraints.yaml`
 - **Protocol:**
-  1. Prompt the user for: (a) initial raw idea, and (b) known hard constraints.
-  2. Interview to sharpen the Goal without altering core intent: measurable success criteria, before/after user state, and explicit **Out-of-Scope** non-goals.
-  3. Probe four mandatory Constraint buckets (proposing defaults when unspecified):
-     - *Compute & Hardware* (target OS, RAM/VRAM/NPU minimums, battery/thermal limits)
-     - *Privacy, Data & Residency* (local-only vs. cloud LLM permitted, PII retention)
+  1. Start from any raw prompt—even a single sentence. If the core scenario wasn't explained yet, ask a brief `[OPEN_ENDED]` walkthrough question alongside concrete options for **Target Actors / Collaboration Model** (`[GUIDED_EXPANSION]`), **Target Surface / Form Factor** (`[DEFAULTABLE]`), and **Out-of-Scope** non-goals (`[GUIDED_EXPANSION]`).
+  2. Probe four adaptive Constraint buckets (`[DEFAULTABLE]` multiple-choice/defaults proposed when unspecified):
+     - *Runtime & Compute Envelope* (browser/mobile/hosting limits OR local OS/RAM/VRAM/NPU minimums)
+     - *Privacy, Data & Residency* (local-only vs. cloud LLM permitted, upload/PII retention)
      - *Latency & Cost Budgets* (p95 response ceilings, max API spend/session)
-     - *Mandated Stack/Ecosystem* (required languages, banned dependencies)
+     - *Mandated Stack/Ecosystem* (**optional**—defaults to `deferred_to_stage_4` when unspecified)
 - **Exit Gate:** User confirms summarized `01_goal.yaml` and `01_constraints.yaml`.
 - **Example:**
   - *Goal:* Provide real-time, relevant context from connected sources based on live conversation topics (<2s latency from topic shift to visual cue).
   - *Constraints:* macOS with >=24GB RAM and >=16-core NPU; hybrid local/cloud LLMs permitted; audio buffers never persisted to disk unless explicitly enabled.
 
-### Stage 2: Domain Vocabulary & Capabilities
+### Stage 2: Domain Vocabulary, Data Lifecycle & Capabilities
 - **Mode:** `[INTERVIEW]` → `socratic-interviewer` + `constraint-auditor`
 - **Artifacts:** `/specs/02_glossary.yaml`, `/specs/02_capabilities.yaml`
 - **Protocol:**
-  1. Decompose the Goal into non-technical logical capabilities (avoid time-linear milestones unless strictly sequential).
-  2. Define the **Ubiquitous Domain Glossary**—exact nouns and lifecycle states shared across all prompts, contracts, and tests.
-  3. Interview only where domain boundaries are ambiguous.
+  1. Decompose the Goal into non-technical logical capabilities (`[GUIDED_EXPANSION]`—proposing the breakdown and inviting tweaks) covering the entire Stage 1 user journey.
+  2. Define the **Ubiquitous Domain Glossary**, **Data Lifecycle & Persistence Scope** (ephemeral vs. saved state, editability, locale/currency), and **External Touchpoints** (`[DEFAULTABLE]`).
+  3. Interview only where domain or lifecycle boundaries remain ambiguous.
   4. Run `constraint-auditor` to verify zero violations against `01_constraints.yaml`.
 - **Example:**
   - *Capabilities:* Audio Capture, Live Topic Extraction, Source Topic Matching, Context Distillation, Non-Intrusive Context Presentation.
   - *Glossary:* `Session`, `Utterance`, `TopicBrief`, `AcceptedVocabulary`, `ConnectedSource`.
 
-### Stage 3: Business Logic & Acceptance Skeletons
+### Stage 3: Per-Capability Business Logic & Acceptance Skeletons
 - **Mode:** `[INTERVIEW]` → `socratic-interviewer` + `ears-compiler`
-- **Artifacts:** `/specs/03_business_logic/*.ears.md` (1 file per capability)
+- **Artifacts:** `/specs/03_business_logic/*.ears.md` (**1 file per capability in `02_capabilities.yaml`**)
 - **Protocol:**
-  1. Draft deterministic behavioral rules using EARS syntax:
+  1. Loop **capability-by-capability** over `02_capabilities.yaml`, drafting deterministic EARS rules:
      - *Ubiquitous:* `THE <component> SHALL <behavior>.`
      - *Event-Driven:* `WHEN <event>, THE <component> SHALL <response> WITHIN <bound>.`
      - *Unwanted/Error:* `IF <fault>, THEN THE <component> SHALL <fallback>.`
-  2. Interview to close edge-case gaps (conflicting matches, empty states, confidence thresholds, user overrides).
+  2. For *every* capability, use `[GUIDED_EXPANSION]` (proposing sensible domain rules/math and human-review states while nudging the user to elaborate on custom edge cases) and `[DEFAULTABLE]` (thresholds, rounding, timeouts, fallbacks) until zero gaps remain.
   3. Append non-technical **Acceptance Skeletons** (`GIVEN / WHEN / THEN`) to serve as the constitution for Stage 6A tests and evals.
 - **Example:**
   - `WHEN a live conversation utterance matches a ConnectedSource topic above threshold, THE Presentation layer SHALL visually highlight the matched topic chip and expose expandable source context on click without stealing active window focus.`
@@ -223,38 +198,38 @@ Use telemetry-triager and constraint-auditor on ./logs/otel-traces.json against 
 - **Skills:** High-reasoning model (`effort: high`) + `socratic-interviewer` + `constraint-auditor`
 - **Artifacts:** `/specs/04_architecture.md`, `/specs/04_telemetry_schema.yaml`
 - **Protocol:**
-  1. Synthesize tech stack, process isolation, concurrency model, security boundaries, local/cloud model routing, and **mandatory OpenTelemetry/structured logging schemas** (explicitly designed to feed Stage 8).
-  2. **Taste Interview:** Ask *only* high-leverage trade-off questions (e.g., menu-bar utility vs. floating HUD; embedded DB vs. daemon).
+  1. Synthesize tech stack (selecting and justifying the optimal stack if `deferred_to_stage_4`), process isolation, UI/API state boundaries, security boundaries, model routing, and **mandatory OpenTelemetry/structured logging schemas** (including sink path for Stage 8).
+  2. **Taste Interview:** Present concrete `[DEFAULTABLE]` options/recommendations for high-leverage trade-offs (stack confirmation, storage topology, dependencies).
   3. Run `constraint-auditor` and attach a Constraint Compliance Matrix.
   4. **Mandatory User Interrogation Gate:** Pause and prompt:
-     > *"STOP & INTERROGATE: Challenge this architecture before code contracts lock. Verify: (1) Does any component violate hardware/privacy/cost limits? (2) Are model timeout/hang fallbacks acceptable? (3) Do you reject any chosen dependency? Reply APPROVE or challenge any item."*
+     > *"STOP & INTERROGATE: Challenge this architecture before code contracts lock. Verify: (1) Does any component violate hardware/privacy/cost limits? (2) Are model timeout/hang fallbacks acceptable? (3) Do you reject any chosen dependency or stack choice? Reply APPROVE or challenge any item."*
 - **Example:**
   - Native Swift on Apple Silicon (M5 Max target); isolated actors/processors for low-latency Speech Recognition vs. async Data Lookup; custom fine-tuned local SLM with cloud fallback; structured latency + eval confidence telemetry emitted per utterance window.
 
 ### Stage 5: Interface & Schema Contracts (The Verification Boundary)
-- **Mode:** `[AUTONOMOUS]` → `contract-synthesizer` (`effort: medium-high`)
+- **Mode:** `[AUTONOMOUS]` → `contract-synthesizer` (`effort: medium-high`) + `scripts/asep-gate.sh lock-contracts`
 - **Artifacts:** `/contracts/*` (e.g., `RadarTypes.swift`, `.d.ts`, `.h`, Protobufs, Python `Protocol`/`Pydantic`, JS `JSDoc` + `Zod`, JSON Schema)
 - **Protocol:**
-  1. Translate `02_glossary.yaml`, `03_business_logic`, and `04_architecture.md` into shared, zero-implementation contracts—value types/schemas, protocols/interfaces, typed error cases, and telemetry event definitions:
+  1. Translate `02_glossary.yaml`, `03_business_logic`, and `04_architecture.md` into shared, zero-implementation contracts—value types/schemas, API/UI state schemas, protocols/interfaces, typed error cases, and telemetry event definitions:
      - **Statically-typed languages:** Compile-ready types, concurrency-safe interfaces/protocols (e.g., Swift `Sendable`, Rust `Send + Sync`, TypeScript `readonly`), and error enums.
      - **Dynamically / weakly-typed languages:** Gradual type stubs (e.g., Python `typing.Protocol` + `@dataclass(frozen=True)` checked with `pyright`/`mypy --strict`, JS `JSDoc @typedef` checked with `tsc --allowJs --checkJs --noEmit`, Ruby `Sorbet`/`RBS`) and/or runtime schema validators (`Pydantic`, `Zod`, JSON Schema, OpenAPI).
-  2. Run the native compiler, static type-checker, or standalone schema validator on `/contracts/*` alone. Must exit `0` before Stage 6 unlocks.
+  2. Run the native compiler, static type-checker, or standalone schema validator on `/contracts/*` alone (must exit `0`), then automatically run `scripts/asep-gate.sh lock-contracts --project .` before Stage 6 unlocks.
 - **Example:**
   - *Static:* Generate `RadarTypes.swift` containing all cross-track value types and `Sendable` protocols so Tracks A–F compile independently without circular dependencies.
-  - *Dynamic:* Generate `contracts/schemas.py` (`Pydantic` frozen models + `typing.Protocol` stubs) verified cleanly with `pyright` before tests or implementation begin.
+  - *Dynamic:* Generate `contracts/schemas.py` (`Pydantic` frozen models + `typing.Protocol` stubs) verified cleanly with `pyright` and locked in `.asep/lock.json`.
 
 ### Stage 6: Parallel Clean-Room Verification & DAG Planning
 Execute 6A and 6B concurrently. Neither agent may see the other's reasoning or output.
 
 #### Stage 6A: Executable Tests & LLM Evals (Vendor B — Clean Room)
-- **Mode:** `[AUTONOMOUS - CROSS-VENDOR]` → `cleanroom-adversary`
+- **Mode:** `[AUTONOMOUS - CROSS-VENDOR]` → `cleanroom-adversary` + `scripts/asep-gate.sh lock-verification`
 - **Inputs Allowed:** `/specs/01*` through `/specs/03*`, `/contracts/*` (**BLINDED** to `04_architecture` internals and `6B` Plan).
 - **Artifacts:** `/tests/unit/*`, `/tests/integration/*`, `/evals/datasets/*.jsonl`, `/evals/rubrics.yaml`
 - **Protocol:**
   1. Write unit tests against every public symbol/schema in `/contracts/*` (boundaries, state transitions, error invariants).
   2. Write integration contract tests for cross-component handoffs.
   3. Build LLM Eval Suites (golden pairs, hallucination traps, latency budgets) for every non-deterministic AI capability.
-  4. Verify tests standalone against `/contracts/*` via compiler, type-checker (`pyright`/`mypy`, `tsc --checkJs`), or schema/import check (expected to fail at runtime with `UnimplementedError`/`NotImplementedError`), then **write-lock** `/tests` and `/evals`.
+  4. Verify tests standalone against `/contracts/*` via compiler, type-checker (`pyright`/`mypy`, `tsc --checkJs`), or schema/import check (expected to fail at runtime with `UnimplementedError`/`NotImplementedError`), then automatically execute `scripts/asep-gate.sh lock-verification --project .`.
 - **Example:**
   - `speech: state == .ready within load limit (6.2s); for event fixture, acceptedVocabulary == brief.vocabulary.`
 
@@ -268,56 +243,57 @@ Execute 6A and 6B concurrently. Neither agent may see the other's reasoning or o
   3. Zero human input permitted; emit `UPSTREAM_DEFECT_TICKET` if blocked.
 
 ### Stage 7: Autonomous Implementation
-- **Mode:** `[AUTONOMOUS WITH EXCEPTION GATES]` (`effort: medium` parallel track workers)
+- **Mode:** `[AUTONOMOUS WITH EXCEPTION GATES]` (`effort: medium` parallel track workers + `scripts/asep-gate.sh verify`)
 - **Artifacts:** `/src/*`, build artifacts, verification report
 - **Protocol:**
   1. Execute `06_plan_dag.yaml` in parallel tracks.
   2. Iterate against compiler/type-checker/schema validator + write-locked Stage 6A tests/evals until 100% green.
-  3. **Forbidden** from modifying `/contracts/*`, `/tests/*`, or `/evals/*`.
+  3. Run `scripts/asep-gate.sh verify --project .`—Stage 7 **cannot pass** if `.asep/lock.json` detects any modified, deleted, or injected file under `/contracts/*`, `/tests/*`, or `/evals/*` (excluding `/evals/candidates/`).
   4. **Human Intervention Triggers (`[EXCEPTION_TRIGGER]` ONLY):**
      - OS entitlements/signing, secret provisioning, or non-sandboxed execution approval.
      - Trivial deterministic wiring explicitly faster for a human (<2 min vs. heavy UI automation).
-     - 3 consecutive failed repair loops on the same test → emit concise Root-Cause Escalation.
+     - 3 consecutive failed repair loops on the same test → emit concise Root-Cause Escalation or `UPSTREAM_DEFECT_TICKET`.
 
 ### Stage 8: Tiered Autonomous Feedback Harness
-- **Mode:** `[CONTINUOUS AUTONOMOUS LOOP]` → `telemetry-triager` + `constraint-auditor`
+- **Mode:** `[CONTINUOUS AUTONOMOUS LOOP]` → `scripts/asep-triage.py` + `telemetry-triager` + `constraint-auditor`
+- **Activation:** Confirmed once by the user at the end of Stage 7 (`asep-triage.py --init` + `--watch --daemon` or `--github-action`), tailing the telemetry sink from `04_telemetry_schema.yaml` incrementally via `.asep/triage_cursor.json`.
 - **Inputs:** OpenTelemetry traces, structured logs, shadow/live LLM eval scores, dependency CVE feeds.
 - **3-Tier Blast-Radius Policy:**
-  - **Tier 1 (Auto-Remediate & Deploy):** Changes strictly inside Stage 7 (`/src` or model config) keeping `/contracts/*` intact and passing all locked Stage 6A tests + evals (e.g., swapping a local SLM that is 80% slower at equal recall; patching a dependency CVE).
+  - **Tier 1 (Auto-Remediate & Deploy):** Changes strictly inside Stage 7 (`/src` or model config) keeping `/contracts/*` intact, passing all locked Stage 6A tests + evals, and passing `asep-gate.sh verify` (e.g., swapping a local SLM that is 80% slower at equal recall; patching a dependency CVE).
   - **Tier 2 (Human-Approved PR):** Changes requiring Stage 4 (`04_architecture.md`) or Stage 5 (`/contracts/*`) updates. Re-runs Vendor B `cleanroom-adversary` and nudges the human to review the Architectural Diff.
-  - **Tier 3 (Read-Only Product Insight):** Evidence suggesting Stages 1–3 (`Goal`, `Capabilities`, `Business Logic`) should evolve. Stages 1–3 are **immutable** to the loop; emits a Product Insight Brief for human review.
-  - **Shadow Eval Replay:** Anonymized fixtures from slow or degraded production sessions are appended to `/evals/candidates/` to harden Vendor B's regression suite over time.
+  - **Tier 3 (Read-Only Product Insight):** Evidence suggesting Stages 1–3 (`Goal`, `Capabilities`, `Business Logic`) should evolve. `asep-triage.py` hashes Stages 1–3 to guarantee immutability and emits a Product Insight Brief in `/specs/insights/`.
+  - **Shadow Eval Replay:** PII-scrubbed fixtures from slow or degraded production sessions are automatically appended to `/evals/candidates/` to harden Vendor B's regression suite over time.
 
 ---
 
 ## Directory Structure & Installation
 
-Unzip this repository into `~/Development/code/AIDevFramework/`:
+Clone or unzip this repository (e.g., into `~/Development/code/ASEP/`):
 
 ```text
-~/Development/code/AIDevFramework/
+ASEP/
 ├── README.md                          # This framework specification
 ├── scripts/
 │   ├── link-skills.sh                 # Symlinks skills into vendor home directories
-│   └── validate-skills.py             # Zero-dependency schema & structure test suite
+│   ├── asep-gate.sh                   # Automated SHA-256 + chmod + pre-commit clean-room lock gate
+│   ├── asep-triage.py                 # Automated Stage 8 continuous telemetry watcher & CI runner
+│   └── validate-skills.py             # Zero-dependency schema, lock-gate & structure test suite
 └── skills/
-    ├── socratic-interviewer/          # SKILL.md + references/ + tests/
-    ├── ears-compiler/                 # SKILL.md + references/ + tests/
-    ├── constraint-auditor/            # SKILL.md + references/ + tests/
-    ├── contract-synthesizer/          # SKILL.md + references/ + tests/
-    ├── cleanroom-adversary/           # SKILL.md + references/ + tests/
-    ├── dag-planner/                   # SKILL.md + references/ + tests/
-    └── telemetry-triager/             # SKILL.md + references/ + tests/
+    ├── asep-orchestrator/             # Entry-point end-to-end Stages 1-8 coordinator
+    ├── socratic-interviewer/          # Guided-expansion & defaultable interviewer (SKILL.md + references/ + tests/)
+    ├── ears-compiler/                 # Formal EARS & glossary compiler
+    ├── constraint-auditor/            # Zero-temp constraint & precedence gate
+    ├── contract-synthesizer/          # Static & dynamic contract boundary generator
+    ├── cleanroom-adversary/           # Cross-vendor (Vendor B) clean-room test/eval generator
+    ├── dag-planner/                   # Parallel file-exclusive DAG planner
+    └── telemetry-triager/             # Stage 8 blast-radius classifier
 ```
 
 ### Linking Skills Across LLM Vendors
 
-Run the included symlink helper to expose all 7 skills to your local LLM CLIs and IDEs without duplicating files:
+Run the included symlink helper to expose all 8 skills to your local LLM CLIs and IDEs without duplicating files:
 
 ```bash
-cd ~/Development/code/AIDevFramework
-
-# Preview symlinks (dry run)
 ./scripts/link-skills.sh --dry-run
 
 # Link to all detected vendor directories (~/.claude/skills, ~/.codex/skills, ~/.gemini/skills, ~/.cursor/skills, ~/.agents/skills)
@@ -329,9 +305,9 @@ cd ~/Development/code/AIDevFramework
 ./scripts/link-skills.sh --target ~/.codex/skills
 ```
 
-### Validating the Skill Library
+### Validating the Skill Library & Gate Tooling
 
-Run the built-in zero-dependency validation suite to verify frontmatter, directory conventions, reference files, test cases, and the GitHub Mermaid diagram:
+Run the built-in zero-dependency validation suite to verify frontmatter, directory conventions, reference files, test cases, Mermaid diagram, and end-to-end smoke tests for `asep-gate.sh` and `asep-triage.py`:
 
 ```bash
 python3 scripts/validate-skills.py

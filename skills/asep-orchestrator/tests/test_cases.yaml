@@ -1,0 +1,27 @@
+skill: asep-orchestrator
+test_cases:
+  - id: AO-01-one-line-prompt-no-stack-no-skill-names
+    description: Must bootstrap Stage 1 interviewing from a 1-sentence prompt using Guided Expansion and sparing open-ended discovery without requiring skill names or an upfront tech stack.
+    input:
+      user_prompt: "Build me an app that splits dinner receipts."
+    assertions:
+      - activates_socratic_interviewer: true
+      - uses_guided_expansion_and_sparing_open_ended: true
+      - requires_upfront_tech_stack: false
+  - id: AO-02-automated-lock-and-verify-gates
+    description: Must run asep-gate.sh automatically after Stage 5, after Stage 6A, and before Stage 7 completion.
+    input:
+      completed_stage: "6A"
+      project_dir: "/tmp/receipt-split"
+    assertions:
+      - executes_lock_contracts_after_stage_5: true
+      - executes_lock_verification_after_stage_6a: true
+      - blocks_stage_7_pass_on_hash_mismatch: true
+  - id: AO-03-stage8-daemon-handoff
+    description: Must prompt user once after Stage 7 passes to confirm telemetry sink and initialize automatic Stage 8 triage.
+    input:
+      stage_7_status: "PASSED_VERIFIED"
+      telemetry_schema_sink: "./logs/otel-traces.jsonl"
+    assertions:
+      - prompts_single_confirmation_for_stage_8: true
+      - initializes_asep_triage_runner: true

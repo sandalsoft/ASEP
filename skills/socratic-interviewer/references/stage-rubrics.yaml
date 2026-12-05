@@ -1,28 +1,99 @@
-# Pre-flight ambiguity checklists per stage.
-# A stage cannot exit until every required field is non-null and testable.
+# Pre-flight ambiguity checklists and question-style assignments per stage.
+# Styles:
+#   defaultable      -> (~75% of items) Standard multiple-choice / concrete proposed default; "accept defaults" friendly.
+#   guided_expansion -> (~20% of items) Middle ground: provide concrete options or a proposed starting point PLUS a brief
+#                       nudge inviting the user to expand on nuances/edge cases in their own words.
+#   open_ended       -> (1-2 items max, used sparingly) Free-form nudge used ONLY when the initial prompt is ultra-brief
+#                       and the core user story has not been explained yet.
+
 stages:
   stage_1_goal_and_constraints:
+    evaluation_scope: global
     required_fields:
-      - north_star_goal
-      - measurable_success_metrics
-      - out_of_scope_non_goals
-      - constraint_compute_hardware
-      - constraint_privacy_residency
-      - constraint_latency_cost
-      - constraint_mandated_stack
+      - id: north_star_and_user_journey
+        mode: open_ended
+        skip_if_provided_in_prompt: true
+        prompt_focus: "Briefly walk through how a real session starts and finishes in your head (1-2 sentences)."
+      - id: target_actors_and_collaboration_model
+        mode: guided_expansion
+        prompt_focus: "Propose options (e.g., solo device vs. shared live link; anonymous vs. accounts) and nudge user to expand on who participates."
+      - id: target_surface_and_form_factor
+        mode: defaultable
+        prompt_focus: "Mobile web, desktop web, native mobile/desktop, CLI, or API—propose best-fit default."
+      - id: measurable_success_metrics
+        mode: defaultable
+        prompt_focus: "Testable accuracy, speed, or user-outcome thresholds with sensible defaults."
+      - id: out_of_scope_non_goals
+        mode: guided_expansion
+        prompt_focus: "Propose sensible v1 exclusions and invite user to add anything they definitely do or do not want."
+      - id: constraint_runtime_and_compute
+        mode: defaultable
+        prompt_focus: "Adaptive environment envelope: target browsers/devices/hosting limits OR local RAM/VRAM/NPU ceilings."
+      - id: constraint_privacy_and_data_residency
+        mode: defaultable
+        prompt_focus: "Cloud LLM/API permitted vs. local-only; upload/PII retention and deletion policy."
+      - id: constraint_latency_and_cost_budgets
+        mode: defaultable
+        prompt_focus: "p95 response latency bounds and max LLM/API cost per session or action."
+      - id: constraint_mandated_stack
+        mode: defaultable
+        optional: true
+        default_when_unspecified: "deferred_to_stage_4"
+        prompt_focus: "Required/banned languages, defaulting to deferred_to_stage_4 when unspecified."
+
   stage_2_domain_and_capabilities:
+    evaluation_scope: global
     required_fields:
-      - logical_capabilities
-      - ubiquitous_glossary_nouns
-      - capability_boundaries
+      - id: logical_capabilities
+        mode: guided_expansion
+        prompt_focus: "Propose the capability breakdown from Stage 1 and invite the user to tweak or expand any capability."
+      - id: ubiquitous_glossary_nouns
+        mode: defaultable
+        prompt_focus: "Canonical domain nouns and lifecycle states shared verbatim across specs, contracts, and tests."
+      - id: capability_boundaries
+        mode: defaultable
+        prompt_focus: "Clear handoff boundaries between capabilities."
+      - id: data_lifecycle_and_persistence_scope
+        mode: defaultable
+        prompt_focus: "Ephemeral session vs. saved history; edit/undo rules; currency/locale defaults."
+      - id: external_integrations_and_touchpoints
+        mode: defaultable
+        prompt_focus: "External APIs, export formats, or deep-links with concrete default recommendations."
+
   stage_3_business_logic:
+    evaluation_scope: per_capability # Evaluated for EVERY capability in 02_capabilities.yaml
     required_fields:
-      - happy_path_triggers
-      - threshold_or_timing_bounds
-      - error_and_empty_state_fallbacks
-      - conflict_resolution_rules
+      - id: core_domain_rules_and_invariants
+        mode: guided_expansion
+        prompt_focus: "Propose standard domain rules/math (e.g., proportional tax/tip) AND nudge user to expand on custom house rules or edge cases."
+      - id: happy_path_triggers_and_state_transitions
+        mode: defaultable
+        prompt_focus: "Exact preconditions, triggers, and resulting state transitions."
+      - id: human_review_and_override_states
+        mode: guided_expansion
+        prompt_focus: "Propose where users inspect/edit uncertain AI or automated outputs and invite adjustments."
+      - id: conflict_and_incomplete_state_resolution
+        mode: defaultable
+        prompt_focus: "Proposed rules for conflicting inputs, shared ownership, or unclaimed/incomplete items."
+      - id: threshold_and_timing_bounds
+        mode: defaultable
+        prompt_focus: "Confidence thresholds, numeric tolerances, rounding rules, and timeout ceilings."
+      - id: error_empty_and_partial_state_fallbacks
+        mode: defaultable
+        prompt_focus: "Deterministic fallback behavior on malformed input, empty states, or timeouts."
+
   stage_4_architecture_taste:
+    evaluation_scope: global
     required_fields:
-      - form_factor_preference
-      - persistence_and_deployment_model
-      - dependency_veto_check
+      - id: recommended_stack_confirmation
+        mode: defaultable
+        prompt_focus: "Present recommended stack (especially when deferred from Stage 1) for quick approval or override."
+      - id: persistence_and_deployment_topology
+        mode: defaultable
+        prompt_focus: "Storage engine, process isolation, model routing, and hosting defaults."
+      - id: observability_and_stage8_telemetry_sink
+        mode: defaultable
+        prompt_focus: "Structured log / OpenTelemetry sink path and metrics feeding Stage 8 continuous triage."
+      - id: dependency_veto_check
+        mode: defaultable
+        prompt_focus: "Proposed third-party dependencies for quick approval or veto."
