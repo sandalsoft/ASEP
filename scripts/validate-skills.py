@@ -13,6 +13,7 @@ Verifies:
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -128,31 +129,97 @@ def smoke_test_automation(errors: list) -> None:
                 capture_output=True,
             )
 
-            # 5. Smoke-test root POSIX sh installer (install.sh) against local repo clone
+            # 5. Smoke-test root POSIX sh installer (install.sh) + asep-approve against working tree
             install_script = REPO_ROOT / "install.sh"
-            if not install_script.exists():
-                fail("install.sh is missing at repository root.", errors)
+            approve_script = SCRIPTS_DIR / "approve-skills.py"
+            if not install_script.exists() or not approve_script.exists():
+                fail("install.sh or scripts/approve-skills.py is missing.", errors)
             else:
+                upstream = proj / "upstream_asep"
+                upstream.mkdir()
+                shutil.copy2(install_script, upstream / "install.sh")
+                shutil.copy2(README_PATH, upstream / "README.md")
+                shutil.copytree(SCRIPTS_DIR, upstream / "scripts")
+                shutil.copytree(SKILLS_DIR, upstream / "skills")
+                subprocess.run(["git", "init", "-q", "-b", "master"], cwd=str(upstream), check=True, capture_output=True)
+                subprocess.run(["git", "config", "user.email", "test@asep.local"], cwd=str(upstream), check=True, capture_output=True)
+                subprocess.run(["git", "config", "user.name", "ASEP Smoke Test"], cwd=str(upstream), check=True, capture_output=True)
+                subprocess.run(["git", "add", "."], cwd=str(upstream), check=True, capture_output=True)
+                subprocess.run(["git", "commit", "-q", "-m", "working-tree snapshot"], cwd=str(upstream), check=True, capture_output=True)
+
                 fake_home = proj / "fake_home"
                 fake_home.mkdir()
                 (fake_home / ".claude").mkdir()
+                (fake_home / ".gemini" / "antigravity-cli").mkdir(parents=True)
+                (fake_home / ".codex").mkdir()
+                # Seed pre-existing user settings to prove non-destructive merge + surgical --revoke
+                (fake_home / ".claude" / "settings.json").write_text(
+                    json.dumps({"model": "sonnet", "permissions": {"allow": ["Bash(npm test *)"]}}),
+                    encoding="utf-8",
+                )
+                (fake_home / ".gemini" / "antigravity-cli" / "settings.json").write_text(
+                    json.dumps({"agentMode": "auto", "permissions": {"allow": ["command(git)"]}}),
+                    encoding="utf-8",
+                )
+
                 env = dict(**os.environ)
                 env["HOME"] = str(fake_home)
                 env["ASEP_HOME"] = str(fake_home / ".asep")
-                env["ASEP_REPO_URL"] = str(REPO_ROOT)
+                env["ASEP_REPO_URL"] = str(upstream)
                 env["ASEP_BRANCH"] = "master"
-                subprocess.run(
-                    ["/bin/sh", str(install_script)],
+
+                install_res = subprocess.run(
+                    ["/bin/sh", str(install_script), "--approve"],
                     check=True,
                     capture_output=True,
                     env=env,
                 )
-                if not (fake_home / ".claude" / "skills" / "asep-orchestrator").is_symlink():
-                    fail("install.sh failed to symlink skills into ~/.claude/skills.", errors)
-                if not (fake_home / ".local" / "bin" / "asep-gate").is_symlink():
-                    fail("install.sh failed to symlink asep-gate into ~/.local/bin.", errors)
+                install_out = install_res.stdout.decode("utf-8", errors="replace")
+                if "Pre-Approve ASEP Skills" not in install_out or "socratic-interviewer" not in install_out:
+                    fail("install.sh --approve did not display the transparent skill approval manifest.", errors)
 
-            print("  [PASS] install.sh (/bin/sh), asep-gate.sh, & asep-triage.py smoke tests passed.")
+                claude_skill_dir = fake_home / ".claude" / "skills" / "asep-orchestrator"
+                agy_skill_dir = fake_home / ".gemini" / "config" / "skills" / "asep-orchestrator"
+                if not claude_skill_dir.is_dir() or claude_skill_dir.is_symlink() or not (claude_skill_dir / ".asep-managed").exists():
+                    fail("install.sh failed to copy .asep-managed skills into ~/.claude/skills.", errors)
+                if not (agy_skill_dir / "SKILL.md").exists():
+                    fail("install.sh failed to copy skills into ~/.gemini/config/skills for Antigravity.", errors)
+                for bin_name in ("asep-gate", "asep-triage", "asep-approve"):
+                    if not (fake_home / ".local" / "bin" / bin_name).is_symlink():
+                        fail(f"install.sh failed to symlink {bin_name} into ~/.local/bin.", errors)
+
+                claude_cfg = json.loads((fake_home / ".claude" / "settings.json").read_text(encoding="utf-8"))
+                claude_allow = claude_cfg.get("permissions", {}).get("allow", [])
+                if claude_cfg.get("model") != "sonnet" or "Bash(npm test *)" not in claude_allow or "Skill(socratic-interviewer)" not in claude_allow:
+                    fail("approve-skills.py failed to merge Claude Code rules while preserving user settings.", errors)
+
+                agy_cfg = json.loads((fake_home / ".gemini" / "antigravity-cli" / "settings.json").read_text(encoding="utf-8"))
+                agy_allow = agy_cfg.get("permissions", {}).get("allow", [])
+                if agy_cfg.get("agentMode") != "auto" or "command(git)" not in agy_allow or "command(asep-gate)" not in agy_allow:
+                    fail("approve-skills.py failed to merge Antigravity CLI rules while preserving user settings.", errors)
+
+                if not (fake_home / ".gemini" / "policies" / "asep-skills.toml").exists():
+                    fail("approve-skills.py failed to write Gemini CLI policy ~/.gemini/policies/asep-skills.toml.", errors)
+                if not (fake_home / ".codex" / "rules" / "asep.rules").exists():
+                    fail("approve-skills.py failed to write Codex rules ~/.codex/rules/asep.rules.", errors)
+
+                # Verify --revoke removes only ASEP rules and preserves user settings
+                subprocess.run(
+                    ["/bin/sh", str(install_script), "--revoke"],
+                    check=True,
+                    capture_output=True,
+                    env=env,
+                )
+                claude_after = json.loads((fake_home / ".claude" / "settings.json").read_text(encoding="utf-8"))
+                if claude_after != {"model": "sonnet", "permissions": {"allow": ["Bash(npm test *)"]}}:
+                    fail(f"install.sh --revoke did not cleanly restore Claude settings: {claude_after}", errors)
+                agy_after = json.loads((fake_home / ".gemini" / "antigravity-cli" / "settings.json").read_text(encoding="utf-8"))
+                if agy_after != {"agentMode": "auto", "permissions": {"allow": ["command(git)"]}}:
+                    fail(f"install.sh --revoke did not cleanly restore Antigravity settings: {agy_after}", errors)
+                if (fake_home / ".gemini" / "policies" / "asep-skills.toml").exists() or (fake_home / ".codex" / "rules" / "asep.rules").exists():
+                    fail("install.sh --revoke failed to delete managed Gemini/Codex policy files.", errors)
+
+            print("  [PASS] install.sh (/bin/sh), asep-approve, asep-gate.sh, & asep-triage.py smoke tests passed.")
         except subprocess.CalledProcessError as exc:
             stderr = exc.stderr.decode("utf-8", errors="replace") if exc.stderr else str(exc)
             fail(f"Automation smoke test command failed: {stderr.strip()}", errors)

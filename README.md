@@ -4,12 +4,12 @@
 
 ## Quickstart
 
-**1. Install ASEP** *(links skills into Claude Code, Codex, Gemini CLI, Cursor, and `~/.agents/skills`):*
+**1. Install ASEP** *(installs skills into Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and `~/.agents/skills`, and lets you review & pre-approve all 8 skills + 2 local helper scripts in one step):*
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh
 ```
 
-**2. Open your project in your agent harness** *(CLI like `claude`, `codex`, `gemini` — or app/IDE like Cursor, Claude, or Codex)* **and kick off the interview:**
+**2. Open your project in your agent harness** *(CLI like `claude`, `codex`, `agy`, `gemini` — or app/IDE like Antigravity, Cursor, Claude, or Codex)* **and kick off the interview:**
 ```text
 Use ASEP to build <describe your idea in plain English — e.g., an app that splits dinner receipts>.
 ```
@@ -277,9 +277,10 @@ Repository layout:
 ```text
 ASEP/
 ├── README.md                          # This framework specification
-├── install.sh                         # POSIX sh one-line installer & updater (curl ... | sh)
+├── install.sh                         # POSIX sh one-line installer, updater & skill pre-approver
 ├── scripts/
-│   ├── link-skills.sh                 # Symlinks skills into vendor home directories
+│   ├── link-skills.sh                 # Links or copies (--copy) skills into vendor home directories
+│   ├── approve-skills.py              # Transparent skill & helper pre-approval / --revoke utility (asep-approve)
 │   ├── asep-gate.sh                   # Automated SHA-256 + chmod + pre-commit clean-room lock gate
 │   ├── asep-triage.py                 # Automated Stage 8 continuous telemetry watcher & CI runner
 │   └── validate-skills.py             # Zero-dependency schema, installer, lock-gate & structure test suite
@@ -294,20 +295,22 @@ ASEP/
     └── telemetry-triager/             # Stage 8 blast-radius classifier
 ```
 
-### Manual / Custom Skill Linking
+### Manual / Custom Skill Linking & Permission Management
 
-If you cloned the repository manually or want to target specific vendor folders:
+If you cloned the repository manually, want non-interactive CI flags, or want to inspect/revoke pre-approvals later:
 
 ```bash
-./scripts/link-skills.sh --dry-run
+# Non-interactive install flags (--approve | --no-approve | --revoke)
+curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- --approve
 
-# Link to all detected vendor directories (~/.claude/skills, ~/.codex/skills, ~/.gemini/skills, ~/.cursor/skills, ~/.agents/skills)
-./scripts/link-skills.sh
+# Inspect, apply, or cleanly revoke ASEP pre-approval rules anytime
+asep-approve --status
+asep-approve --approve
+asep-approve --revoke
 
-# Or link to a specific vendor folder
-./scripts/link-skills.sh --target ~/.claude/skills
-./scripts/link-skills.sh --target ~/.gemini/skills
-./scripts/link-skills.sh --target ~/.codex/skills
+# Link (or copy with --copy) to detected vendor directories
+# (~/.claude/skills, ~/.codex/skills, ~/.gemini/config/skills, ~/.gemini/skills, ~/.cursor/skills, ~/.agents/skills)
+./scripts/link-skills.sh --copy
 ```
 
 ### Validating the Skill Library & Gate Tooling

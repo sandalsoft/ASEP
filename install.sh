@@ -3,11 +3,15 @@
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- --approve
+#   curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- --no-approve
+#   curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- --revoke
 #
 # Environment overrides:
-#   ASEP_HOME      Target install directory (default: ~/.asep)
-#   ASEP_REPO_URL  Git repository URL (default: https://github.com/sandalsoft/ASEP.git)
-#   ASEP_BRANCH    Git branch or tag (default: master)
+#   ASEP_HOME            Target install directory (default: ~/.asep)
+#   ASEP_REPO_URL        Git repository URL (default: https://github.com/sandalsoft/ASEP.git)
+#   ASEP_BRANCH          Git branch or tag (default: master)
+#   ASEP_APPROVE_SKILLS  1/yes to pre-approve, 0/no to skip, unset to ask interactively
 
 set -eu
 
@@ -16,11 +20,24 @@ main() {
   ASEP_HOME="${ASEP_HOME:-$HOME/.asep}"
   ASEP_REPO_URL="${ASEP_REPO_URL:-https://github.com/sandalsoft/ASEP.git}"
   ASEP_BRANCH="${ASEP_BRANCH:-master}"
+  APPROVE_MODE="interactive"
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
+      --approve|-y|--yes)
+        APPROVE_MODE="approve"
+        shift
+        ;;
+      --no-approve)
+        APPROVE_MODE="skip"
+        shift
+        ;;
+      --revoke)
+        APPROVE_MODE="revoke"
+        shift
+        ;;
       -h|--help)
-        printf '%s\n' "Usage: curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh"
+        printf '%s\n' "Usage: curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh [-s -- --approve|--no-approve|--revoke]"
         return 0
         ;;
       *)
@@ -37,6 +54,11 @@ main() {
     fi
   done
 
+  if [ "$APPROVE_MODE" = "revoke" ] && [ -f "$ASEP_HOME/scripts/approve-skills.py" ]; then
+    python3 "$ASEP_HOME/scripts/approve-skills.py" --asep-home "$ASEP_HOME" --revoke
+    return 0
+  fi
+
   printf '==> Installing ASEP into %s...\n' "$ASEP_HOME"
 
   if [ -d "$ASEP_HOME/.git" ]; then
@@ -49,17 +71,33 @@ main() {
     git clone --depth 1 --branch "$ASEP_BRANCH" "$ASEP_REPO_URL" "$ASEP_HOME" </dev/null
   fi
 
-  printf '==> Linking ASEP skills across detected LLM CLIs & IDEs...\n'
-  bash "$ASEP_HOME/scripts/link-skills.sh" </dev/null
+  printf '==> Installing ASEP skills across detected LLM CLIs & IDEs...\n'
+  bash "$ASEP_HOME/scripts/link-skills.sh" --copy </dev/null
 
-  # Expose asep-gate and asep-triage in ~/.local/bin for convenience
+  # Expose asep-gate, asep-triage, and asep-approve in ~/.local/bin for convenience
   LOCAL_BIN="${ASEP_BIN_DIR:-$HOME/.local/bin}"
   mkdir -p "$LOCAL_BIN"
   ln -sfn "$ASEP_HOME/scripts/asep-gate.sh" "$LOCAL_BIN/asep-gate"
   ln -sfn "$ASEP_HOME/scripts/asep-triage.py" "$LOCAL_BIN/asep-triage"
+  ln -sfn "$ASEP_HOME/scripts/approve-skills.py" "$LOCAL_BIN/asep-approve"
+
+  case "$APPROVE_MODE" in
+    approve)
+      python3 "$ASEP_HOME/scripts/approve-skills.py" --asep-home "$ASEP_HOME" --approve
+      ;;
+    revoke)
+      python3 "$ASEP_HOME/scripts/approve-skills.py" --asep-home "$ASEP_HOME" --revoke
+      ;;
+    skip)
+      printf '==> Skipping skill pre-approval (--no-approve; run `asep-approve` anytime to opt in).\n'
+      ;;
+    interactive)
+      python3 "$ASEP_HOME/scripts/approve-skills.py" --asep-home "$ASEP_HOME" --interactive
+      ;;
+  esac
 
   printf '\n[ASEP] Installed successfully!\n'
-  printf 'Next: open your project in your LLM CLI or IDE (e.g. claude, codex, gemini, Cursor) and describe what you want to build.\n'
+  printf 'Next: open your project in your LLM CLI or IDE (e.g. claude, codex, agy, gemini, Cursor) and describe what you want to build.\n'
 }
 
 main "$@"
