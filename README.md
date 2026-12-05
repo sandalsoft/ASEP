@@ -106,10 +106,8 @@ With `asep-orchestrator` linked, you do **not** need to memorize skill names, pi
 ```bash
 # One-time install: clones into ~/.asep and links all 8 skills across your LLM CLIs & IDEs
 curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh
-
-# Create an empty repository for your app
-mkdir receipt-split && cd receipt-split && git init
 ```
+
 *(Or initialize a project in the same command: `curl -fsSL https://raw.githubusercontent.com/sandalsoft/ASEP/master/install.sh | sh -s -- receipt-split && cd receipt-split`)*
 
 ### 2. Start With a Plain-English Prompt (Stages 1–4)
