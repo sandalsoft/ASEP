@@ -1,7 +1,7 @@
 # ASEP Orchestration & Cross-Vendor Handoff Protocol
 
 ## 1. Resolving `<asep_root>`
-Locate the ASEP framework root by resolving the symlink target of this skill directory (`dirname $(dirname $(realpath ~/.claude/skills/asep-orchestrator))` or equivalent vendor skill path) so `scripts/asep-gate.sh` and `scripts/asep-triage.py` can be invoked from any target project repository.
+Locate the ASEP framework root by resolving the symlink target of this skill directory (`dirname $(dirname $(realpath ~/.claude/skills/asep-orchestrator))` or equivalent vendor skill path) so `scripts/asep-gate.sh`, `scripts/asep-ui-audit.py`, and `scripts/asep-triage.py` can be invoked from any target project repository.
 
 ## 2. Automated Cross-Vendor Dispatch (Stage 6A)
 To preserve Clean-Room Blinding without manual copy-pasting:

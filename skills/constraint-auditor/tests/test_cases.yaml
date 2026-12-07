@@ -20,3 +20,14 @@ test_cases:
     assertions:
       - overall_verdict: "BLOCKED"
       - failed_constraint_ids: ["CON-PRIV-01"]
+  - id: CA-03-detect-ui-slop-in-architecture
+    description: Must return BLOCKED when a GUI architecture proposes unmotivated LLM UI smells (indigo/purple aurora gradients, pulsing SYSTEM READY badges, tech-stack leakage banners, or omits a domain-grounded UI design contract).
+    input:
+      constraints:
+        - id: CON-UI-01
+          rule: "GUI surfaces must enforce ui_craft_guardrails (The Motivated Move) with a domain-matched palette, zero decorative emojis, zero prompt/stack copy leakage, and status badges only for transient/fault states."
+      proposed_architecture: "Hero header banner '🚀 100% Client-Side WASM Command Center' over #6366f1-to-#8b5cf6 blur-3xl aurora orbs with a pulsing green 'SYSTEM READY' pill and 01 // MODULE eyebrows."
+    assertions:
+      - overall_verdict: "BLOCKED"
+      - failed_constraint_ids: ["CON-UI-01"]
+

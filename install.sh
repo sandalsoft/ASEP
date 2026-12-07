@@ -74,11 +74,12 @@ main() {
   printf '==> Installing ASEP skills across detected LLM CLIs & IDEs...\n'
   bash "$ASEP_HOME/scripts/link-skills.sh" --copy </dev/null
 
-  # Expose asep-gate, asep-triage, and asep-approve in ~/.local/bin for convenience
+  # Expose asep-gate, asep-triage, asep-ui-audit, and asep-approve in ~/.local/bin for convenience
   LOCAL_BIN="${ASEP_BIN_DIR:-$HOME/.local/bin}"
   mkdir -p "$LOCAL_BIN"
   ln -sfn "$ASEP_HOME/scripts/asep-gate.sh" "$LOCAL_BIN/asep-gate"
   ln -sfn "$ASEP_HOME/scripts/asep-triage.py" "$LOCAL_BIN/asep-triage"
+  ln -sfn "$ASEP_HOME/scripts/asep-ui-audit.py" "$LOCAL_BIN/asep-ui-audit"
   ln -sfn "$ASEP_HOME/scripts/approve-skills.py" "$LOCAL_BIN/asep-approve"
 
   case "$APPROVE_MODE" in

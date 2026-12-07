@@ -23,6 +23,7 @@ Create the verification boundary (`/contracts/*`) that decouples parallel implem
 4. **Telemetry as First-Class Contract:** Include strongly-typed or schema-validated telemetry event definitions derived from `/specs/04_telemetry_schema.yaml` so Stage 7 instrumentation is mechanically enforced.
 5. **Acyclic Module Graph:** Shared value types/schemas MUST live in a leaf contract file (e.g., `RadarTypes.swift`, `contracts/schemas.py`, `contracts/schemas.mjs`) with zero imports of downstream feature modules.
 6. **Mandatory Standalone Verification & Automated Lock:** Run the target compiler, static type-checker (`pyright`, `mypy --strict`, `tsc --allowJs --checkJs --noEmit`), or schema validator/import check on `/contracts/*` alone (exit code `0` required), then immediately execute `scripts/asep-gate.sh lock-contracts --project .` to record SHA-256 hashes in `.asep/lock.json` and write-lock `/contracts/*`.
+7. **Motivated UI View-State Contracts (Anti-Slop):** When generating UI view-state types or schemas, model status indicators strictly as transient/exceptional discriminated unions or enums (e.g., `idle` — renders no badge — vs. `syncing { remainingCount }` or `failed { userMessage }`). Never emit decorative `"eyebrow"` metadata fields, static `"SYSTEM_READY"` / `"ONLINE"` badge constants, or raw internal stack/queue state strings in user-facing view models.
 
 ## Reference
 See `references/contract-rules.md` for static and dynamic/weakly-typed contract templates (`RadarTypes.swift`, Python `Protocol` + `Pydantic`, JS `Zod` + `JSDoc`).

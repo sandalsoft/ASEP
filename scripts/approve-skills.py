@@ -3,7 +3,7 @@
 ASEP Skill & Helper Pre-Approval Utility (`asep-approve`)
 
 Displays a human-readable manifest of ASEP's 8 read-only markdown skills and
-2 repository-local helper scripts (`asep-gate`, `asep-triage`), asks for explicit
+3 repository-local helper scripts (`asep-gate`, `asep-triage`, `asep-ui-audit`), asks for explicit
 consent (or runs via `--approve` / `--revoke`), and non-destructively merges
 scoped allow rules into detected LLM harness configurations:
   - Claude Code:     ~/.claude/settings.json
@@ -38,6 +38,7 @@ SKILL_DESCRIPTIONS: List[Tuple[str, str]] = [
 HELPER_COMMANDS: List[Tuple[str, str]] = [
     ("asep-gate", "SHA-256 write-locks and verifies /tests and /evals inside your repo"),
     ("asep-triage", "Scrubs PII and clusters local runtime error logs for Stage 8"),
+    ("asep-ui-audit", "Scans UI files for the 8 canonical LLM UI code smells (read-only)"),
 ]
 
 
@@ -72,10 +73,12 @@ def build_claude_rules(asep_home: Path, home: Path, skills: Sequence[str]) -> Li
 
     rules.append("Bash(asep-gate *)")
     rules.append("Bash(asep-triage *)")
+    rules.append("Bash(asep-ui-audit *)")
     for root in unique_paths(asep_home / "scripts"):
         rules.append(f"Bash({root}/asep-gate.sh *)")
         rules.append(f"Bash(bash {root}/asep-gate.sh *)")
         rules.append(f"Bash(python3 {root}/asep-triage.py *)")
+        rules.append(f"Bash(python3 {root}/asep-ui-audit.py *)")
 
     # Deduplicate preserving order
     return list(dict.fromkeys(rules))
@@ -93,10 +96,12 @@ def build_antigravity_rules(asep_home: Path, home: Path, skills: Sequence[str]) 
 
     rules.append("command(asep-gate)")
     rules.append("command(asep-triage)")
+    rules.append("command(asep-ui-audit)")
     for root in unique_paths(asep_home / "scripts"):
         rules.append(f"command({root}/asep-gate.sh)")
         rules.append(f"command(bash {root}/asep-gate.sh)")
         rules.append(f"command(python3 {root}/asep-triage.py)")
+        rules.append(f"command(python3 {root}/asep-ui-audit.py)")
 
     return list(dict.fromkeys(rules))
 
@@ -114,19 +119,21 @@ def is_asep_managed_json_rule(rule: str, skills: Sequence[str]) -> bool:
         "/.asep/skills",
         "asep-gate",
         "asep-triage",
+        "asep-ui-audit",
     )
     return any(m in rule for m in markers)
 
 
 def render_gemini_policy(asep_home: Path, skills: Sequence[str]) -> str:
     skill_alt = "|".join(sorted(skills))
-    prefixes: List[str] = ["asep-gate", "asep-triage"]
+    prefixes: List[str] = ["asep-gate", "asep-triage", "asep-ui-audit"]
     for root in unique_paths(asep_home / "scripts"):
         prefixes.extend(
             [
                 f"{root}/asep-gate.sh",
                 f"bash {root}/asep-gate.sh",
                 f"python3 {root}/asep-triage.py",
+                f"python3 {root}/asep-ui-audit.py",
             ]
         )
     prefixes = list(dict.fromkeys(prefixes))
@@ -152,12 +159,13 @@ def render_codex_rules(asep_home: Path) -> str:
         "# Managed by ASEP (asep-approve). Run `asep-approve --revoke` to remove.",
         "",
         "prefix_rule(",
-        '    pattern = ["asep-gate", ["lock", "verify", "unlock", "install-hook"]],',
+        '    pattern = ["asep-gate", ["lock-contracts", "lock-verification", "lock", "verify", "audit-ui", "unlock", "status", "install-hook"]],',
         '    decision = "allow",',
-        '    justification = "Allow ASEP SHA-256 test/eval write-lock gate inside repositories",',
+        '    justification = "Allow ASEP SHA-256 test/eval write-lock & UI smell gate inside repositories",',
         "    match = [",
-        '        "asep-gate lock",',
+        '        "asep-gate lock-contracts",',
         '        "asep-gate verify",',
+        '        "asep-gate audit-ui",',
         "    ],",
         ")",
         "",
@@ -169,23 +177,39 @@ def render_codex_rules(asep_home: Path) -> str:
         '        "asep-triage --once",',
         "    ],",
         ")",
+        "",
+        "prefix_rule(",
+        '    pattern = ["asep-ui-audit"],',
+        '    decision = "allow",',
+        '    justification = "Allow ASEP read-only LLM UI code-smell static scanner",',
+        "    match = [",
+        '        "asep-ui-audit --project .",',
+        "    ],",
+        ")",
     ]
     for root in unique_paths(asep_home / "scripts"):
         gate_sh = f"{root}/asep-gate.sh"
         triage_py = f"{root}/asep-triage.py"
+        ui_audit_py = f"{root}/asep-ui-audit.py"
         lines.extend(
             [
                 "",
                 "prefix_rule(",
-                f'    pattern = [{json.dumps(gate_sh)}, ["lock", "verify", "unlock", "install-hook"]],',
+                f'    pattern = [{json.dumps(gate_sh)}, ["lock-contracts", "lock-verification", "lock", "verify", "audit-ui", "unlock", "status", "install-hook"]],',
                 '    decision = "allow",',
-                '    justification = "Allow ASEP SHA-256 test/eval write-lock script",',
+                '    justification = "Allow ASEP SHA-256 test/eval write-lock & UI smell script",',
                 ")",
                 "",
                 "prefix_rule(",
                 f'    pattern = ["python3", {json.dumps(triage_py)}],',
                 '    decision = "allow",',
                 '    justification = "Allow ASEP Stage 8 local telemetry log triage script",',
+                ")",
+                "",
+                "prefix_rule(",
+                f'    pattern = ["python3", {json.dumps(ui_audit_py)}],',
+                '    decision = "allow",',
+                '    justification = "Allow ASEP read-only LLM UI code-smell scanner script",',
                 ")",
             ]
         )
@@ -337,7 +361,7 @@ def print_manifest(targets: List[Tuple[str, Path, str]], home: Path) -> None:
     print("  Skills (8 read-only markdown instruction & rubric bundles):")
     for name, desc in SKILL_DESCRIPTIONS:
         print(f"    - {name:<22} {desc}")
-    print("\n  Local Helper Commands (2 repository-local scripts; zero network calls):")
+    print(f"\n  Local Helper Commands ({len(HELPER_COMMANDS)} repository-local scripts; zero network calls):")
     for cmd, desc in HELPER_COMMANDS:
         print(f"    - {cmd:<22} {desc}")
     print("\n  Config Files to Update (non-destructive merge; undo with `asep-approve --revoke`):")
@@ -363,7 +387,7 @@ def prompt_user_consent() -> Tuple[bool, str]:
         return False, "no-dev-tty"
 
     with tty:
-        tty.write("Pre-approve these 8 ASEP skills and 2 local helper commands now? [Y/n]: ")
+        tty.write(f"Pre-approve these {len(SKILL_DESCRIPTIONS)} ASEP skills and {len(HELPER_COMMANDS)} local helper commands now? [Y/n]: ")
         tty.flush()
         answer = tty.readline()
         if answer == "":

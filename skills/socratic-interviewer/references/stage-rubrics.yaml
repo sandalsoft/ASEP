@@ -30,6 +30,8 @@ stages:
         derivation: "Translate user expectations + auto-detected host/platform norms into concrete ms/RAM bounds in 01_constraints.yaml."
       - id: constraint_mandated_stack
         derivation: "Use stack if user named one; otherwise record deferred_to_stage_4 without asking."
+      - id: ui_craft_and_anti_slop_defaults
+        derivation: "For any web/desktop/mobile GUI surface, silently record ui_craft_guardrails in 01_constraints.yaml banning the 8 LLM UI smells (monospace eyebrows, tech-stack/prompt leakage in copy, pulsing fake-telemetry badges, default #6366f1/#8b5cf6 aurora blobs, card inception, decorative emojis in headings/controls, startup-buzzword copy, and oatmeal+Fraunces indie-hacker clichés) while honoring any brand palette the user volunteered."
 
   stage_2_domain_and_capabilities:
     ask_user:
@@ -68,6 +70,8 @@ stages:
     agent_derived:
       - id: stack_storage_and_process_topology
         derivation: "Select optimal stack (if deferred), storage engine, process boundaries, and third-party packages in 04_architecture.md."
+      - id: ui_design_system_and_anti_slop_contract
+        derivation: "For GUI apps, synthesize a domain-appropriate UI Design System & Anti-Slop Contract in 04_architecture.md (high-contrast neutrals + 1 deliberate solid accent hex, max 2 typefaces, asymmetric primary workspace using whitespace/dividers instead of nested cards, single-weight SVG icon set with zero decorative emojis, literal task-focused microcopy, and status indicators restricted to transient/error states)."
       - id: observability_and_stage8_telemetry_schema
         derivation: "Define structured logging and OpenTelemetry schema + default ./logs/otel-traces.jsonl sink in 04_telemetry_schema.yaml."
       - id: constraint_compliance_audit

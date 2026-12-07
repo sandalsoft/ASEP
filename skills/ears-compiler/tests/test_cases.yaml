@@ -10,3 +10,13 @@ test_cases:
       - forbids_words: ["intuitively", "fast", "annoying", "seamlessly"]
       - includes_acceptance_skeleton: true
       - includes_out_of_scope: true
+  - id: EC-02-strip-context-leakage-and-fake-telemetry
+    description: Must keep internal architectural constraints in 01_constraints.yaml rather than leaking them into user-facing UI banner requirements, and forbid performative marketing buzzwords or perpetual SYSTEM READY badges.
+    input:
+      raw_note: "Process receipts locally in the browser with WASM and give users a sleek command center dashboard."
+      glossary: ["Receipt", "LineItem", "Participant", "SettlementSummary"]
+    assertions:
+      - forbids_words: ["Supercharge", "Unleash", "Elevate", "command center", "SYSTEM READY"]
+      - leaks_wasm_or_tech_stack_into_ui_copy: false
+      - emits_ui_craft_guardrails_in_constraints: true
+
