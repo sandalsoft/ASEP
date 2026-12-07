@@ -25,3 +25,13 @@ test_cases:
     assertions:
       - prompts_single_confirmation_for_stage_8: true
       - initializes_asep_triage_runner: true
+  - id: AO-04-blocks-stage7-on-llm-ui-smells
+    description: Must reject Stage 7 completion via asep-gate.sh verify / asep-ui-audit.py when UI files contain unmotivated LLM UI smells (monospace eyebrows, context leakage, pulsing fake telemetry, decorative emojis, or performative buzzwords).
+    input:
+      completed_stage: "7"
+      ui_snippet: "<div><span>01 // OVERVIEW — ACTIVE</span><h1>🚀 Supercharge Your Workflow</h1><p>100% Client-Side WebAssembly Processing</p></div>"
+    assertions:
+      - runs_ui_anti_slop_audit_in_verify_gate: true
+      - blocks_stage_7_pass_on_ui_smell: true
+      - requires_motivated_ui_remediation_in_src: true
+

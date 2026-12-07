@@ -11,7 +11,28 @@ output_schema:
   overall_verdict: "APPROVED | BLOCKED"
   checks:
     - constraint_id: string
-      category: "hardware | privacy | latency | cost | stack"
+      category: "hardware | privacy | latency | cost | stack | ui_craft"
       status: "PASS | FAIL | NEEDS_VERIFICATION"
       evidence_citation: string
       remediation_if_failed: string
+
+ui_anti_slop_checklist:
+  applies_when_surface_in: ["web", "desktop", "mobile", "tui"]
+  checks:
+    - id: UI-SMELL-01
+      name: "No monospace tactical eyebrows (01 // MODULE — ACTIVE)"
+    - id: UI-SMELL-02
+      name: "No tech-stack, architecture, or prompt context leakage in user-facing copy"
+    - id: UI-SMELL-03
+      name: "No pulsing radar dots or fake telemetry pills (SYSTEM READY / ONLINE) on static states"
+    - id: UI-SMELL-04
+      name: "No unmotivated #6366f1/#8b5cf6 indigo-violet gradients or blurred aurora blobs"
+    - id: UI-SMELL-05
+      name: "No fingernail tabs, 3-deep card inception, or rigid uniform card-grid wrapping"
+    - id: UI-SMELL-06
+      name: "No decorative emojis in UI headings, navigation, buttons, or labels"
+    - id: UI-SMELL-07
+      name: "No performative startup marketing copy (Supercharge, Unleash, Elevate, 'command center')"
+    - id: UI-SMELL-08
+      name: "No unmotivated second-order oatmeal (#FBF9F5) + Fraunces/Playfair + JetBrains Mono cliché"
+

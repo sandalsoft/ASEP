@@ -25,7 +25,7 @@ Help the user communicate **what they actually want** quickly and accurately—e
 
 2. **Ask About Intent; Derive the Engineering Silently (`references/stage-rubrics.yaml`):**
    - Only ask the user about **`ask_user`** fields (workflow, who uses it, v1 scope, privacy/cost comfort, and how tricky product situations should feel).
-   - **NEVER quiz the user on `agent_derived` fields** (exact millisecond/memory budgets, glossary nouns, module boundaries, numeric thresholds, timeouts, storage engines, dependencies, telemetry paths). If the user doesn't know or didn't mention them, infer sensible defaults silently (or inspect the host machine/repo automatically) for `ears-compiler` and Stage 4 to record in `/specs/*`.
+   - **NEVER quiz the user on `agent_derived` fields** (exact millisecond/memory budgets, glossary nouns, module boundaries, numeric thresholds, timeouts, storage engines, dependencies, CSS design tokens/hex palettes, UI anti-slop guardrails, telemetry paths). If the user doesn't know or didn't mention them, infer sensible defaults silently (or inspect the host machine/repo automatically) for `ears-compiler` and Stage 4 to record in `/specs/*`.
    - Whenever a choice could reasonably go either way and the user may not care, include **"(Recommended) Decide for me — use sensible defaults"** so they never feel forced to guess.
 
 3. **Three Internal Question Styles (Never Show Style Tags to the User):**

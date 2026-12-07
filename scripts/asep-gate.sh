@@ -9,22 +9,31 @@ set -euo pipefail
 # Usage:
 #   ./scripts/asep-gate.sh lock-contracts    [--project <dir>]
 #   ./scripts/asep-gate.sh lock-verification [--project <dir>]
-#   ./scripts/asep-gate.sh verify            [--project <dir>]
+#   ./scripts/asep-gate.sh verify            [--project <dir>] [--skip-ui-audit] [--strict-ui]
+#   ./scripts/asep-gate.sh audit-ui          [--project <dir>] [--strict] [--json]
 #   ./scripts/asep-gate.sh unlock --reason "<ticket-or-pr-id>" [--project <dir>]
 #   ./scripts/asep-gate.sh status            [--project <dir>]
 
-SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
+UI_AUDIT_SCRIPT="${SCRIPT_DIR}/asep-ui-audit.py"
 
 if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 <lock-contracts|lock-verification|verify|unlock|status> [--project <dir>] [--reason <text>]" >&2
+  echo "Usage: $0 <lock-contracts|lock-verification|verify|audit-ui|unlock|status> [--project <dir>] [--reason <text>]" >&2
   exit 1
 fi
 
 ACTION="$1"
 shift
 
+if [[ "${ACTION}" == "audit-ui" ]]; then
+  exec python3 "${UI_AUDIT_SCRIPT}" "$@"
+fi
+
 PROJECT_DIR="."
 REASON=""
+SKIP_UI_AUDIT=false
+STRICT_UI=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -36,8 +45,16 @@ while [[ $# -gt 0 ]]; do
       REASON="${2:-}"
       shift 2
       ;;
+    --skip-ui-audit)
+      SKIP_UI_AUDIT=true
+      shift
+      ;;
+    --strict-ui)
+      STRICT_UI=true
+      shift
+      ;;
     -h|--help)
-      echo "Usage: $0 <lock-contracts|lock-verification|verify|unlock|status> [--project <dir>] [--reason <text>]"
+      echo "Usage: $0 <lock-contracts|lock-verification|verify|audit-ui|unlock|status> [--project <dir>] [--reason <text>] [--skip-ui-audit] [--strict-ui]"
       exit 0
       ;;
     *)
@@ -49,16 +66,19 @@ done
 
 PROJECT_DIR="$(cd "${PROJECT_DIR}" && pwd)"
 
-python3 - "${ACTION}" "${PROJECT_DIR}" "${REASON}" "${SCRIPT_PATH}" <<'PYEOF'
+python3 - "${ACTION}" "${PROJECT_DIR}" "${REASON}" "${SCRIPT_PATH}" "${UI_AUDIT_SCRIPT}" "${SKIP_UI_AUDIT}" "${STRICT_UI}" <<'PYEOF'
 import hashlib
 import json
 import os
 import stat
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-action, project_raw, reason, script_path = sys.argv[1:5]
+action, project_raw, reason, script_path, ui_audit_script, skip_ui_raw, strict_ui_raw = sys.argv[1:8]
+skip_ui_audit = skip_ui_raw.lower() == "true"
+strict_ui = strict_ui_raw.lower() == "true"
 project = Path(project_raw).resolve()
 asep_dir = project / ".asep"
 lock_file = asep_dir / "lock.json"
@@ -251,6 +271,18 @@ elif action == "verify":
         sys.exit(1)
 
     print(f"[PASS] Clean-room integrity verified ({len(expected_files)} locked file(s) match SHA-256 manifest).")
+
+    if not skip_ui_audit and Path(ui_audit_script).is_file():
+        cmd = [sys.executable, ui_audit_script, "--project", str(project)]
+        if strict_ui:
+            cmd.append("--strict")
+        ui_res = subprocess.run(cmd, text=True, capture_output=True)
+        if ui_res.stdout.strip():
+            print(ui_res.stdout.strip())
+        if ui_res.stderr.strip():
+            print(ui_res.stderr.strip(), file=sys.stderr)
+        if ui_res.returncode != 0:
+            sys.exit(ui_res.returncode)
 
 elif action == "unlock":
     if not reason.strip():

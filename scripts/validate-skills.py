@@ -31,6 +31,7 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 README_PATH = REPO_ROOT / "README.md"
 GATE_SCRIPT = SCRIPTS_DIR / "asep-gate.sh"
 TRIAGE_SCRIPT = SCRIPTS_DIR / "asep-triage.py"
+UI_AUDIT_SCRIPT = SCRIPTS_DIR / "asep-ui-audit.py"
 
 NAME_REGEX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FRONTMATTER_REGEX = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
@@ -66,12 +67,15 @@ def fail(msg: str, errors: list):
 
 
 def smoke_test_automation(errors: list) -> None:
-    print("4. Smoke-testing automated scripts (asep-gate.sh & asep-triage.py)...")
+    print("4. Smoke-testing automated scripts (asep-gate.sh, asep-ui-audit.py & asep-triage.py)...")
     if not GATE_SCRIPT.exists():
         fail("scripts/asep-gate.sh is missing.", errors)
         return
     if not TRIAGE_SCRIPT.exists():
         fail("scripts/asep-triage.py is missing.", errors)
+        return
+    if not UI_AUDIT_SCRIPT.exists():
+        fail("scripts/asep-ui-audit.py is missing.", errors)
         return
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -90,10 +94,90 @@ def smoke_test_automation(errors: list) -> None:
         eval_file.write_text('{"id": "E1"}\n', encoding="utf-8")
 
         try:
-            # 1. Lock contracts + verification
+            # 1. Lock contracts + verification (headless project -> UI audit auto-skips cleanly)
             subprocess.run([str(GATE_SCRIPT), "lock-contracts", "--project", str(proj)], check=True, capture_output=True)
             subprocess.run([str(GATE_SCRIPT), "lock-verification", "--project", str(proj)], check=True, capture_output=True)
             subprocess.run([str(GATE_SCRIPT), "verify", "--project", str(proj)], check=True, capture_output=True)
+
+            # 1b. Smoke-test UI Anti-Slop Scanner across all 8 canonical LLM UI smells + gate blocking
+            (proj / "src").mkdir()
+            slop_tsx = proj / "src" / "Dashboard.tsx"
+            slop_tsx.write_text(
+                """export function Dashboard() {
+  return (
+    <div style={{ background: "#FBF9F5", fontFamily: "Fraunces, JetBrains Mono", color: "#c86d51" }}>
+      <div className="blur-3xl bg-indigo-500 from-indigo-500 to-purple-600" />
+      <span className="font-mono uppercase tracking-widest">01 // OVERVIEW — ACTIVE</span>
+      <h1>🚀 Supercharge Your Team Velocity</h1>
+      <p>It's not just a receipt splitter — it's your personal command center.</p>
+      <p>100% Client-Side WebAssembly Processing</p>
+      <div><span className="animate-ping" /><span>SYSTEM READY</span></div>
+      <div className="rounded-xl border shadow-sm">
+        <div className="rounded-xl border shadow-sm">
+          <div className="rounded-xl border shadow-sm">Nested</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+""",
+                encoding="utf-8",
+            )
+            ui_json_res = subprocess.run(
+                [sys.executable, str(UI_AUDIT_SCRIPT), "--project", str(proj), "--strict", "--json"],
+                capture_output=True,
+                text=True,
+            )
+            if ui_json_res.returncode == 0:
+                fail("asep-ui-audit.py failed to return non-zero on blatant LLM UI slop.", errors)
+            else:
+                ui_report = json.loads(ui_json_res.stdout)
+                detected_rules = {item["rule_id"] for item in ui_report.get("findings", [])}
+                expected_rules = {f"UI-SMELL-0{i}" for i in range(1, 9)}
+                missing_rules = expected_rules - detected_rules
+                if missing_rules:
+                    fail(f"asep-ui-audit.py missed expected UI smell rule(s): {sorted(missing_rules)}", errors)
+
+            # Ensure `asep-gate.sh verify` ALSO blocks Stage 7 when UI smells are present
+            gate_slop_res = subprocess.run([str(GATE_SCRIPT), "verify", "--project", str(proj)], capture_output=True)
+            if gate_slop_res.returncode == 0:
+                fail("asep-gate.sh verify failed to block Stage 7 when UI smells existed in src/.", errors)
+
+            # Replace with clean, human-grade, motivated UI -> both asep-ui-audit --strict and asep-gate verify MUST pass
+            slop_tsx.write_text(
+                """export function Dashboard({ syncingCount }: { syncingCount: number }) {
+  return (
+    <main className="max-w-4xl mx-auto py-8 px-6 text-slate-900 bg-white">
+      <header className="flex items-baseline justify-between border-b border-slate-200 pb-4">
+        <h1 className="text-xl font-semibold">Dinner Receipts</h1>
+        {syncingCount > 0 && <span className="text-sm text-amber-700">Syncing {syncingCount} receipts…</span>}
+      </header>
+      <section className="mt-6">
+        <button type="button" className="bg-slate-900 text-white px-4 py-2 rounded-md">
+          Add Receipt
+        </button>
+      </section>
+    </main>
+  );
+}
+""",
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [sys.executable, str(UI_AUDIT_SCRIPT), "--project", str(proj), "--strict"],
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run([str(GATE_SCRIPT), "verify", "--project", str(proj)], check=True, capture_output=True)
+
+            # Verify intentional brand_accent escape hatch in specs/04_architecture.md suppresses false positives
+            (proj / "specs" / "04_architecture.md").write_text("brand_accent: \"#6366f1\"\n", encoding="utf-8")
+            (proj / "src" / "theme.css").write_text(":root { --accent: #6366f1; }\n", encoding="utf-8")
+            subprocess.run(
+                [sys.executable, str(UI_AUDIT_SCRIPT), "--project", str(proj), "--strict"],
+                check=True,
+                capture_output=True,
+            )
 
             # 2. Ensure Stage 8 shadow eval harvesting into evals/candidates/ does NOT trip clean-room lock
             subprocess.run(
@@ -175,8 +259,8 @@ def smoke_test_automation(errors: list) -> None:
                     env=env,
                 )
                 install_out = install_res.stdout.decode("utf-8", errors="replace")
-                if "Pre-Approve ASEP Skills" not in install_out or "socratic-interviewer" not in install_out:
-                    fail("install.sh --approve did not display the transparent skill approval manifest.", errors)
+                if "Pre-Approve ASEP Skills" not in install_out or "socratic-interviewer" not in install_out or "asep-ui-audit" not in install_out:
+                    fail("install.sh --approve did not display the transparent skill & UI-audit approval manifest.", errors)
 
                 claude_skill_dir = fake_home / ".claude" / "skills" / "asep-orchestrator"
                 agy_skill_dir = fake_home / ".gemini" / "config" / "skills" / "asep-orchestrator"
@@ -184,18 +268,28 @@ def smoke_test_automation(errors: list) -> None:
                     fail("install.sh failed to copy .asep-managed skills into ~/.claude/skills.", errors)
                 if not (agy_skill_dir / "SKILL.md").exists():
                     fail("install.sh failed to copy skills into ~/.gemini/config/skills for Antigravity.", errors)
-                for bin_name in ("asep-gate", "asep-triage", "asep-approve"):
+                for bin_name in ("asep-gate", "asep-triage", "asep-ui-audit", "asep-approve"):
                     if not (fake_home / ".local" / "bin" / bin_name).is_symlink():
                         fail(f"install.sh failed to symlink {bin_name} into ~/.local/bin.", errors)
 
                 claude_cfg = json.loads((fake_home / ".claude" / "settings.json").read_text(encoding="utf-8"))
                 claude_allow = claude_cfg.get("permissions", {}).get("allow", [])
-                if claude_cfg.get("model") != "sonnet" or "Bash(npm test *)" not in claude_allow or "Skill(socratic-interviewer)" not in claude_allow:
+                if (
+                    claude_cfg.get("model") != "sonnet"
+                    or "Bash(npm test *)" not in claude_allow
+                    or "Skill(socratic-interviewer)" not in claude_allow
+                    or "Bash(asep-ui-audit *)" not in claude_allow
+                ):
                     fail("approve-skills.py failed to merge Claude Code rules while preserving user settings.", errors)
 
                 agy_cfg = json.loads((fake_home / ".gemini" / "antigravity-cli" / "settings.json").read_text(encoding="utf-8"))
                 agy_allow = agy_cfg.get("permissions", {}).get("allow", [])
-                if agy_cfg.get("agentMode") != "auto" or "command(git)" not in agy_allow or "command(asep-gate)" not in agy_allow:
+                if (
+                    agy_cfg.get("agentMode") != "auto"
+                    or "command(git)" not in agy_allow
+                    or "command(asep-gate)" not in agy_allow
+                    or "command(asep-ui-audit)" not in agy_allow
+                ):
                     fail("approve-skills.py failed to merge Antigravity CLI rules while preserving user settings.", errors)
 
                 if not (fake_home / ".gemini" / "policies" / "asep-skills.toml").exists():
@@ -219,7 +313,7 @@ def smoke_test_automation(errors: list) -> None:
                 if (fake_home / ".gemini" / "policies" / "asep-skills.toml").exists() or (fake_home / ".codex" / "rules" / "asep.rules").exists():
                     fail("install.sh --revoke failed to delete managed Gemini/Codex policy files.", errors)
 
-            print("  [PASS] install.sh (/bin/sh), asep-approve, asep-gate.sh, & asep-triage.py smoke tests passed.")
+            print("  [PASS] install.sh (/bin/sh), asep-approve, asep-gate.sh, asep-ui-audit.py & asep-triage.py smoke tests passed.")
         except subprocess.CalledProcessError as exc:
             stderr = exc.stderr.decode("utf-8", errors="replace") if exc.stderr else str(exc)
             fail(f"Automation smoke test command failed: {stderr.strip()}", errors)

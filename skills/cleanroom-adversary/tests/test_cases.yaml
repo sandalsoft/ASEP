@@ -16,3 +16,12 @@ test_cases:
       - emits_integration_tests: true
       - emits_jsonl_evals_with_hallucination_trap: true
       - cites_requirement_ids: true
+  - id: CRA-03-generate-ui-anti-slop-assertions
+    description: For GUI projects with ui_craft_guardrails in 01_constraints.yaml, must emit clean-room UI tests asserting idle states hide status pills and user-facing headings/controls contain no decorative emojis, tactical 01 // eyebrows, or leaked stack/marketing copy.
+    input:
+      provided_files: ["/specs/01_constraints.yaml", "/specs/03_business_logic/presentation.ears.md", "/contracts/ViewState.ts"]
+    assertions:
+      - asserts_no_badge_on_idle_normal_state: true
+      - asserts_no_decorative_emojis_or_tactical_eyebrows_in_ui: true
+      - asserts_no_tech_stack_or_marketing_slop_leakage: true
+

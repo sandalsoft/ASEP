@@ -28,7 +28,7 @@ Activate automatically whenever a user asks to build, design, or evolve an appli
 
 1. **Stage 1 — Goal, Everyday Workflow & Boundaries:**
    - Load `socratic-interviewer` and `ears-compiler`.
-   - Ask short everyday questions only on `ask_user` items (who uses it, where it runs, v1 scope, privacy/budget comfort); derive concrete `ms`/`RAM` bounds silently (and record `mandated_stack: deferred_to_stage_4` if no stack was mentioned).
+   - Ask short everyday questions only on `ask_user` items (who uses it, where it runs, v1 scope, privacy/budget comfort); derive concrete `ms`/`RAM` bounds silently (record `mandated_stack: deferred_to_stage_4` if no stack was mentioned, and for any GUI surface silently attach `ui_craft_guardrails` per `references/ui-anti-slop-rules.md`).
    - Confirm with concise **Goal** and **Constraints** bullets + immediate prompt; write `/specs/01_goal.yaml` and `/specs/01_constraints.yaml` to disk and start Stage 2.
 2. **Stage 2 — Main Features & Saved Data:**
    - Propose the plain-English **Features** list and saved-data/integration behavior via `socratic-interviewer`, while `ears-compiler` + `constraint-auditor` derive CamelCase glossary nouns and module boundaries silently.
@@ -37,7 +37,7 @@ Activate automatically whenever a user asks to build, design, or evolve an appli
    - Check only real-world product behavior and unclear-input UX (`ask_user`) across capabilities, while `ears-compiler` translates answers into formal EARS `SHALL` statements, numeric thresholds, timeouts, and `GIVEN/WHEN/THEN` skeletons on disk.
    - Confirm with concise **Key Behaviors** bullets + immediate prompt; write `/specs/03_business_logic/<capability>.ears.md` (1 per capability) to disk and immediately synthesize Stage 4.
 4. **Stage 4 — Architecture Synthesis & Plain-English Plan Check:**
-   - Synthesize optimal stack (if deferred), storage/process architecture, dependencies, and OpenTelemetry schema, writing `/specs/04_architecture.md` and `/specs/04_telemetry_schema.yaml` to disk and running `constraint-auditor` automatically.
+   - Synthesize optimal stack (if deferred), storage/process architecture, dependencies, **UI Design System & Anti-Slop Contract** (for GUI apps: domain-matched neutral + single solid accent palette, typography/whitespace hierarchy, literal task-focused microcopy, and explicit ban on the 8 LLM UI smells in `references/ui-anti-slop-rules.md`), and OpenTelemetry schema, writing `/specs/04_architecture.md` and `/specs/04_telemetry_schema.yaml` to disk and running `constraint-auditor` automatically.
    - Present a short, jargon-free **How We'll Build & Run It** bullet summary (including the recommended stack in 1 simple line so technical users can override if desired) + immediate confirmation prompt (`Looks good — start building` or type changes). Wait for confirmation before Phase B.
 
 ### Phase B: Automated Contract Synthesis & Write-Lock (Stage 5)
@@ -60,13 +60,13 @@ Run concurrently with strict context isolation (see `references/orchestration-pr
 2. **Stage 6B (Vendor A — Parallel DAG Plan):**
    - Invoke `dag-planner` (`effort: high`) reading **ONLY** `/specs/*` and `/contracts/*` (blinded to `/tests/*` and `/evals/*`) to emit `/specs/06_plan_dag.yaml`.
 
-### Phase D: Autonomous Implementation & Tamper-Proof Gate (Stage 7)
-1. Execute tracks in `/specs/06_plan_dag.yaml` into `/src/*` using parallel workers (`effort: medium`) until all locked tests and evals pass 100%.
-2. Run mechanical clean-room verification before declaring completion:
+### Phase D: Autonomous Implementation, Tamper-Proof & UI Anti-Slop Gate (Stage 7)
+1. Execute tracks in `/specs/06_plan_dag.yaml` into `/src/*` using parallel workers (`effort: medium`) until all locked tests and evals pass 100%, enforcing **"The Motivated Move"** (`references/ui-anti-slop-rules.md`) on all UI tracks (no monospace `01 //` eyebrows, no leaked tech-stack/prompt copy, no pulsing fake-telemetry dots, no default `#6366f1`/`#8b5cf6` aurora blobs, no card inception, no decorative emojis in controls/headings, no startup-buzzword copy, and no default oatmeal+Fraunces indie-hacker cliché).
+2. Run mechanical clean-room + UI anti-slop verification before declaring completion:
    ```bash
    <asep_root>/scripts/asep-gate.sh verify --project .
    ```
-   Stage 7 **MUST FAIL** if `.asep/lock.json` reports any modified, deleted, or injected file under `contracts/`, `tests/`, or `evals/`.
+   Stage 7 **MUST FAIL** if `.asep/lock.json` reports any modified, deleted, or injected file under `contracts/`, `tests/`, or `evals/`, **OR** if `asep-ui-audit.py` (invoked automatically by `asep-gate.sh verify` whenever UI files exist) detects any blocking LLM UI code smell (`UI-SMELL-01` through `UI-SMELL-08`). Workers must strip unmotivated UI flourishes in `/src/*` and re-run `asep-gate.sh verify` until clean.
 
 ### Automated Circuit-Breaker Recovery (`UPSTREAM_DEFECT_TICKET`)
 If Stage 6B or Stage 7 emits an `UPSTREAM_DEFECT_TICKET`:
