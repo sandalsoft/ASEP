@@ -1,7 +1,13 @@
 # Stage Rubrics: User Intent (`ask_user`) vs. Agent Engineering Translation (`agent_derived`)
 #
 # CRITICAL RULE:
-# - `ask_user`: Ask ONLY if unclear from what the user already said, using short everyday language (zero jargon).
+# - `ask_user`: Ask ONLY if unclear from what the user already said, using plain everyday language (zero jargon).
+#   Every question MUST include:
+#     1. The complete, untruncated question.
+#     2. A brief 1-sentence `Why this matters:` explanation of the question's implications.
+#     3. Numbered multiple-choice options where each option includes a brief 1-sentence `Impact:` note.
+#   If the harness's native Q&A widget would truncate any part of the question, implication, or choice impact,
+#   revert to displaying the full question and numbered choices in chat text (accepting choice numbers + optional context).
 # - `agent_derived`: DO NOT quiz the user on these! Infer sensible engineering values (or detect host/repo details)
 #   and write them directly into `/specs/*` unless the user volunteered specific technical preferences.
 # - Internal styles (`defaultable`, `guided_expansion`, `open_ended`) MUST NEVER be printed in user-facing text.
@@ -13,18 +19,23 @@ stages:
         style: open_ended
         skip_if_clear: true
         plain_question_guide: "In a sentence or two, how do you picture using this from start to finish?"
+        implication_guide: "Determines the main user journey and screens so the app matches how you actually want to work."
       - id: who_uses_it
         style: guided_expansion
         plain_question_guide: "Just for you on one device, or shared with others?"
+        implication_guide: "Decides whether we need accounts, sign-in, and sharing permissions—or can keep setup instant."
       - id: where_it_runs
         style: defaultable
         plain_question_guide: "Web app, desktop app, mobile app, or command-line tool?"
+        implication_guide: "Determines how you open and interact with the app, what devices it works on, and how it is packaged."
       - id: v1_must_haves_vs_later
         style: guided_expansion
         plain_question_guide: "Propose a clean v1 scope vs. 'save for later' items and invite any tweaks."
+        implication_guide: "Keeps the first version focused and quick to finish without leaving out anything you need on day one."
       - id: privacy_and_cost_comfort
         style: defaultable
         plain_question_guide: "Keep data strictly on your device, or okay to use cloud services/AI within a small budget?"
+        implication_guide: "Sets your privacy boundary, whether the app works offline, and whether any ongoing cloud/API costs apply."
     agent_derived:
       - id: measurable_latency_and_compute_targets
         derivation: "Translate user expectations + auto-detected host/platform norms into concrete ms/RAM bounds in 01_constraints.yaml."
@@ -38,9 +49,11 @@ stages:
       - id: main_features
         style: guided_expansion
         plain_question_guide: "Propose the plain-English list of main features and ask if anything should be added, cut, or changed."
+        implication_guide: "Locks down the core building blocks so nothing essential is missed and unrequested features don't bloat the build."
       - id: saved_data_and_connections
         style: defaultable
         plain_question_guide: "Should it save history/settings between sessions or start fresh? Any external apps/links to support?"
+        implication_guide: "Decides whether your data persists across visits and whether we wire up imports, exports, or external services."
     agent_derived:
       - id: ubiquitous_glossary_nouns
         derivation: "Extract canonical CamelCase domain nouns silently into 02_glossary.yaml."
@@ -53,9 +66,11 @@ stages:
       - id: product_rules_and_special_cases
         style: guided_expansion
         plain_question_guide: "Propose sensible everyday behavior for tricky cases (e.g., uneven splits, confirming before deleting files) and invite custom preferences."
+        implication_guide: "Determines how the app handles edge cases and surprises so it behaves the way you expect instead of guessing."
       - id: when_input_is_messy_or_uncertain
         style: defaultable
         plain_question_guide: "When input is unclear or AI isn't confident, how should the app behave for the user (e.g., highlight for review vs. skip)?"
+        implication_guide: "Balances speed and automation against accuracy and control whenever the app hits ambiguous or incomplete input."
     agent_derived:
       - id: state_transitions_and_preconditions
         derivation: "Compile formal EARS WHEN/WHILE/IF/THE ... SHALL rules and GIVEN/WHEN/THEN skeletons into 03_business_logic/*.ears.md."
@@ -67,6 +82,7 @@ stages:
       - id: plain_english_plan_confirmation
         style: defaultable
         plain_question_guide: "Present a short plain-English summary of how the app will be built and run (including the recommended stack in 1 simple bullet) and prompt to Confirm & start building or request changes."
+        implication_guide: "Confirms the overall plan and stack before autonomous contracts, clean-room tests, and code generation begin."
     agent_derived:
       - id: stack_storage_and_process_topology
         derivation: "Select optimal stack (if deferred), storage engine, process boundaries, and third-party packages in 04_architecture.md."

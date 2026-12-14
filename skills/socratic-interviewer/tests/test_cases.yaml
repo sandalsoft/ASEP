@@ -1,22 +1,25 @@
 skill: socratic-interviewer
 test_cases:
   - id: SI-01-plain-language-no-technical-jargon
-    description: Questions to a general user must use short everyday language (<=20 words) and never quiz them on p95 latency, RAM reserves, glossary nouns, confidence scores, OpenTelemetry paths, or internal style tags.
+    description: Questions to a general user must use clear everyday language with brief question implications and per-choice impacts, and never quiz them on p95 latency, RAM reserves, glossary nouns, confidence scores, OpenTelemetry paths, or internal style tags.
     input:
       stage: stage_1_goal_and_constraints
       user_prompt: "Build me an app that manages my local LLMs and lets me compare them in a chat arena."
     assertions:
       - max_questions_per_turn: 4
       - forbids_jargon_in_questions: ["p95", "Ubiquitous Language", "idempotent", "OpenTelemetry", "[GUIDED_EXPANSION]", "[DEFAULTABLE]", "ambiguity_score"]
+      - includes_question_implications_in_plain_english: true
+      - includes_per_choice_impact_in_plain_english: true
       - derives_latency_and_memory_math_silently: true
       - requires_upfront_tech_stack: false
   - id: SI-02-guided-expansion-middle-ground
-    description: Guided-expansion items must provide short concrete options AND a friendly 1-line invitation to mention custom twists.
+    description: Guided-expansion items must provide concrete numbered options (each with a brief impact) AND a friendly 1-line invitation to mention custom twists.
     input:
       stage: stage_3_business_logic
       pending_fields: ["product_rules_and_special_cases", "when_input_is_messy_or_uncertain"]
     assertions:
       - guided_expansion_includes_recommended_option: true
+      - guided_expansion_includes_choice_impacts: true
       - guided_expansion_invites_user_elaboration_in_plain_english: true
   - id: SI-03-per-capability-stage3-depth-without-plumbing-quiz
     description: Must cover every capability in 02_capabilities.yaml while deriving numeric thresholds/timeouts silently instead of quizzing the user on them.
@@ -42,3 +45,25 @@ test_cases:
       - displays_concise_plain_english_bullets: true
       - dumps_raw_yaml_or_schema_ids_in_chat: false
       - prompts_user_immediately_in_same_turn_to_confirm_or_edit: true
+  - id: SI-05-question-implications-and-choice-impacts
+    description: Every interview question must briefly explain the implications of the question (why it matters) and each multiple-choice option must briefly explain the practical impact of choosing it, including the defaultable 'Decide for me' choice.
+    input:
+      stage: stage_1_goal_and_constraints
+      pending_fields: ["who_uses_it", "privacy_and_cost_comfort"]
+    assertions:
+      - every_question_explains_implications: true
+      - every_choice_explains_impact: true
+      - explains_impact_for_decide_for_me_default: true
+      - avoids_walls_of_text_and_jargon: true
+  - id: SI-06-no-truncation-text-fallback-and-numbered-replies
+    description: Must never truncate questions, implications, or choice impacts; when the harness's native Q&A widget has character/line limits that would clip text, must revert to displaying full questions and numbered multiple-choice answers in chat text and accept numeric replies with optional additional context.
+    input:
+      stage: stage_2_domain_and_capabilities
+      harness_native_qa_widget_truncates: true
+      user_reply_example: "Q1: 2 — keep history for 30 days, Q2: 1"
+    assertions:
+      - displays_full_untruncated_questions_in_text: true
+      - avoids_truncating_native_qa_widget: true
+      - numbers_multiple_choice_options_for_text_reply: true
+      - invites_choice_number_with_optional_additional_context: true
+      - parses_numbered_reply_and_captures_extra_context: true
