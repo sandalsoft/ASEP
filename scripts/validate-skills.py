@@ -230,6 +230,18 @@ def smoke_test_automation(errors: list) -> None:
                 subprocess.run(["git", "config", "user.name", "ASEP Smoke Test"], cwd=str(upstream), check=True, capture_output=True)
                 subprocess.run(["git", "add", "."], cwd=str(upstream), check=True, capture_output=True)
                 subprocess.run(["git", "commit", "-q", "-m", "working-tree snapshot"], cwd=str(upstream), check=True, capture_output=True)
+                commit_1 = subprocess.run(
+                    ["git", "rev-parse", "--short", "HEAD"], cwd=str(upstream), check=True, capture_output=True, text=True
+                ).stdout.strip()
+
+                # Second commit touching only socratic-interviewer to verify distinct per-skill commit stamping
+                si_skill_path = upstream / "skills" / "socratic-interviewer" / "SKILL.md"
+                si_skill_path.write_text(si_skill_path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+                subprocess.run(["git", "add", "skills/socratic-interviewer/SKILL.md"], cwd=str(upstream), check=True, capture_output=True)
+                subprocess.run(["git", "commit", "-q", "-m", "touch socratic-interviewer"], cwd=str(upstream), check=True, capture_output=True)
+                commit_2 = subprocess.run(
+                    ["git", "rev-parse", "--short", "HEAD"], cwd=str(upstream), check=True, capture_output=True, text=True
+                ).stdout.strip()
 
                 fake_home = proj / "fake_home"
                 fake_home.mkdir()
@@ -263,11 +275,27 @@ def smoke_test_automation(errors: list) -> None:
                     fail("install.sh --approve did not display the transparent skill & UI-audit approval manifest.", errors)
 
                 claude_skill_dir = fake_home / ".claude" / "skills" / "asep-orchestrator"
+                claude_si_dir = fake_home / ".claude" / "skills" / "socratic-interviewer"
                 agy_skill_dir = fake_home / ".gemini" / "config" / "skills" / "asep-orchestrator"
                 if not claude_skill_dir.is_dir() or claude_skill_dir.is_symlink() or not (claude_skill_dir / ".asep-managed").exists():
                     fail("install.sh failed to copy .asep-managed skills into ~/.claude/skills.", errors)
                 if not (agy_skill_dir / "SKILL.md").exists():
                     fail("install.sh failed to copy skills into ~/.gemini/config/skills for Antigravity.", errors)
+
+                # Verify copy-time repo commit and per-skill commit stamping in both .asep-managed and SKILL.md frontmatter
+                orch_managed = (claude_skill_dir / ".asep-managed").read_text(encoding="utf-8")
+                orch_skill_md = (claude_skill_dir / "SKILL.md").read_text(encoding="utf-8")
+                si_managed = (claude_si_dir / ".asep-managed").read_text(encoding="utf-8")
+                si_skill_md = (claude_si_dir / "SKILL.md").read_text(encoding="utf-8")
+                if f"commit: {commit_2}" not in orch_managed or f"skill_commit: {commit_1}" not in orch_managed:
+                    fail(f"link-skills.sh failed to stamp repo/skill commit into asep-orchestrator/.asep-managed: {orch_managed}", errors)
+                if f'commit: "{commit_2}"' not in orch_skill_md or f'skill_commit: "{commit_1}"' not in orch_skill_md:
+                    fail("link-skills.sh failed to stamp repo/skill commit into asep-orchestrator/SKILL.md metadata.", errors)
+                if f"commit: {commit_2}" not in si_managed or f"skill_commit: {commit_2}" not in si_managed:
+                    fail(f"link-skills.sh failed to stamp repo/skill commit into socratic-interviewer/.asep-managed: {si_managed}", errors)
+                if f'commit: "{commit_2}"' not in si_skill_md or f'skill_commit: "{commit_2}"' not in si_skill_md:
+                    fail("link-skills.sh failed to stamp repo/skill commit into socratic-interviewer/SKILL.md metadata.", errors)
+
                 for bin_name in ("asep-gate", "asep-triage", "asep-ui-audit", "asep-approve"):
                     if not (fake_home / ".local" / "bin" / bin_name).is_symlink():
                         fail(f"install.sh failed to symlink {bin_name} into ~/.local/bin.", errors)

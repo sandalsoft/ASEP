@@ -72,6 +72,79 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+REPO_COMMIT="unknown"
+REPO_BRANCH="unknown"
+if git -C "${REPO_ROOT}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  REPO_COMMIT="$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo "unknown")"
+  REPO_BRANCH="$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")"
+fi
+
+stamp_skill_metadata() {
+  local skill_md="$1"
+  local repo_commit="$2"
+  local skill_commit="$3"
+  if ! command -v python3 >/dev/null 2>&1; then
+    return 0
+  fi
+  python3 - "$skill_md" "$repo_commit" "$skill_commit" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+skill_md = Path(sys.argv[1])
+repo_commit = sys.argv[2]
+skill_commit = sys.argv[3]
+
+text = skill_md.read_text(encoding="utf-8")
+m = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.DOTALL)
+if not m:
+    sys.exit(0)
+
+fm_lines = m.group(1).splitlines()
+body = m.group(2)
+
+# Find metadata: block and replace/insert commit & skill_commit
+out = []
+in_meta = False
+stamped = False
+meta_indent = "  "
+
+for i, line in enumerate(fm_lines):
+    if re.match(r"^metadata:\s*$", line):
+        in_meta = True
+        out.append(line)
+        continue
+    if in_meta:
+        if line and not line[0].isspace():
+            if not stamped:
+                out.append(f'{meta_indent}commit: "{repo_commit}"')
+                out.append(f'{meta_indent}skill_commit: "{skill_commit}"')
+                stamped = True
+            in_meta = False
+            out.append(line)
+            continue
+        if re.match(r"^\s+(commit|skill_commit):\s*", line):
+            continue
+        indent_m = re.match(r"^(\s+)", line)
+        if indent_m:
+            meta_indent = indent_m.group(1)
+        out.append(line)
+        continue
+    out.append(line)
+
+if in_meta and not stamped:
+    out.append(f'{meta_indent}commit: "{repo_commit}"')
+    out.append(f'{meta_indent}skill_commit: "{skill_commit}"')
+    stamped = True
+elif not stamped:
+    out.append("metadata:")
+    out.append(f'  commit: "{repo_commit}"')
+    out.append(f'  skill_commit: "{skill_commit}"')
+
+skill_md.write_text("---\n" + "\n".join(out) + "\n---\n" + body, encoding="utf-8")
+PY
+}
+
 if [[ ${#CUSTOM_TARGETS[@]} -gt 0 ]]; then
   TARGETS=("${CUSTOM_TARGETS[@]}")
 else
@@ -120,13 +193,25 @@ for target_dir in "${TARGETS[@]}"; do
       fi
 
       if [[ "${COPY_MODE}" == true ]]; then
+        SKILL_COMMIT="${REPO_COMMIT}"
+        if [[ "${REPO_COMMIT}" != "unknown" ]]; then
+          SKILL_COMMIT="$(git -C "${REPO_ROOT}" log -1 --format=%h -- "skills/${skill_name}" 2>/dev/null || echo "${REPO_COMMIT}")"
+          [[ -n "${SKILL_COMMIT}" ]] || SKILL_COMMIT="${REPO_COMMIT}"
+        fi
+
         if [[ "${DRY_RUN}" == true ]]; then
-          echo "[dry-run] cp -R ${skill_path} ${link_path}"
+          echo "[dry-run] cp -R ${skill_path} ${link_path} (commit: ${REPO_COMMIT}, skill_commit: ${SKILL_COMMIT})"
         else
           rm -rf "${link_path}"
           cp -R "${skill_path}" "${link_path}"
-          printf 'Managed by ASEP (%s)\n' "${REPO_ROOT}" > "${link_path}/.asep-managed"
-          echo "[copied] ${link_path} <- ${skill_path}"
+          cat > "${link_path}/.asep-managed" <<EOF
+Managed by ASEP (${REPO_ROOT})
+branch: ${REPO_BRANCH}
+commit: ${REPO_COMMIT}
+skill_commit: ${SKILL_COMMIT}
+EOF
+          stamp_skill_metadata "${link_path}/SKILL.md" "${REPO_COMMIT}" "${SKILL_COMMIT}"
+          echo "[copied] ${link_path} <- ${skill_path} (commit: ${REPO_COMMIT}, skill_commit: ${SKILL_COMMIT})"
         fi
       else
         if [[ "${DRY_RUN}" == true ]]; then

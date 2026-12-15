@@ -63,12 +63,16 @@ main() {
 
   if [ -d "$ASEP_HOME/.git" ]; then
     printf '==> Existing installation found; pulling latest (%s)...\n' "$ASEP_BRANCH"
-    git -C "$ASEP_HOME" fetch --depth 1 origin "$ASEP_BRANCH" </dev/null >/dev/null 2>&1 || git -C "$ASEP_HOME" fetch origin "$ASEP_BRANCH" </dev/null
+    if [ -f "$ASEP_HOME/.git/shallow" ]; then
+      git -C "$ASEP_HOME" fetch --unshallow origin "$ASEP_BRANCH" </dev/null >/dev/null 2>&1 || git -C "$ASEP_HOME" fetch origin "$ASEP_BRANCH" </dev/null
+    else
+      git -C "$ASEP_HOME" fetch origin "$ASEP_BRANCH" </dev/null
+    fi
     git -C "$ASEP_HOME" checkout -q "$ASEP_BRANCH" </dev/null 2>/dev/null || true
     git -C "$ASEP_HOME" merge --ff-only FETCH_HEAD </dev/null >/dev/null 2>&1 || git -C "$ASEP_HOME" pull --ff-only </dev/null
   else
     mkdir -p "$(dirname "$ASEP_HOME")"
-    git clone --depth 1 --branch "$ASEP_BRANCH" "$ASEP_REPO_URL" "$ASEP_HOME" </dev/null
+    git clone --branch "$ASEP_BRANCH" "$ASEP_REPO_URL" "$ASEP_HOME" </dev/null
   fi
 
   printf '==> Installing ASEP skills across detected LLM CLIs & IDEs...\n'

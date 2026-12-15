@@ -4,7 +4,7 @@ description: End-to-end Autonomous Software Engineering Protocol (ASEP) orchestr
 license: MIT
 metadata:
   framework: ASEP
-  version: "1.2.0"
+  version: "1.3.0"
   stages: "1,2,3,4,5,6A,6B,7,8"
   reasoning_effort: high
   role: orchestrator
@@ -20,26 +20,26 @@ Activate automatically whenever a user asks to build, design, or evolve an appli
 
 ## End-to-End Stage Sequencing
 
-### Phase A: Plain-English Intent Capture & Architecture Lock (Stages 1–4)
-**Plain-Language & Human-Readable Checkpoints (CRITICAL):**
-- **Ask about product intent with clear implications & choice impacts; derive the engineering silently:** Keep every user question clear, everyday, and jargon-free (no `p95`, `RAM reserves`, `Ubiquitous Language`, `confidence thresholds`, `process isolation`, `OpenTelemetry sinks`, or internal style tags), briefly explaining **why the question matters** (`Why this matters:`) and **the impact of each choice** (`Impact:`). Infer technical metrics, glossary identifiers, thresholds, storage plumbing, and log paths automatically (`stage-rubrics.yaml` `agent_derived` vs `ask_user`).
-- **Never truncate questions or choices:** Show the entire question, its implication, and every choice with its impact completely untruncated. Only use a harness's native Q&A widget if it renders everything without clipping; otherwise **revert to full-text Markdown in chat with numbered choices**, letting the user reply with the desired option number(s) plus optional additional context.
-- **Never show raw schemas in chat:** Formal YAML and EARS schemas belong strictly in `/specs/*` files on disk.
-- **Bullet summary + immediate prompt:** When a stage reaches `ambiguity_score == 0`, present **concise plain-English bullet points** of only what matters to the user, **and in that exact same turn immediately prompt the user to confirm or type changes** (`1. (Recommended) Looks good — continue` / `2. Change something`, using the native widget only if untruncated). Upon confirmation, write `/specs/*` silently to disk and start the next stage immediately.
+### Phase A: High-Impact Plain-English Intent Capture & Architecture Lock (Stages 1–4)
+**High-Impact, Framework-Free Native Q&A Checkpoints (CRITICAL):**
+- **Ask ONLY high-impact decisions requiring human judgment:** Before asking any question, verify that different answers would meaningfully change the app's workflow, features, or UX and that it is not already implied or an obvious default. Skip rubber-stamp questions (e.g., saving history, confirming deletes, flagging uncertain AI results) and **never** quiz the user on tech stack, storage, architecture, latency/memory math, or logging—if the user wants a specific technology or stack, they will state it upfront; otherwise choose silently (`stage-rubrics.yaml` `agent_derived` vs `ask_user`).
+- **Use the native Q&A widget with tight phrasing that fits cleanly:** Keep every question to **1 crisp sentence (<= 15 words)** getting straight to the decision, and every option to **5–12 words** embedding its practical user outcome so nothing truncates in native Q&A modals (fall back to plain text only in text-only CLIs).
+- **Zero framework leakage or raw schemas in chat:** Never mention ASEP stages (`Stage 1..4`, `Phase A/B`), internal steps (`EARS`, `specs`, `contracts`, `clean-room tests`, `DAG`, `Vendor B`, `telemetry`), raw YAML, or unrequested tech stacks to the user. Formal artifacts belong strictly in `/specs/*` on disk.
+- **Skip empty rounds; confirm cleanly when it matters:** If a stage has 0 genuinely high-impact open product decisions, write its `/specs/*` files silently and flow directly into the next stage without forcing rubber-stamp confirmations. Whenever meaningful decisions were resolved—or at the final pre-build check—show concise plain-English product bullets and **immediately trigger the native confirmation widget** (`(Recommended) Looks good — continue` / `Change something`).
 
 1. **Stage 1 — Goal, Everyday Workflow & Boundaries:**
    - Load `socratic-interviewer` and `ears-compiler`.
-   - Ask plain-English questions (with brief implications and per-choice impacts, never truncated) only on `ask_user` items (who uses it, where it runs, v1 scope, privacy/budget comfort); derive concrete `ms`/`RAM` bounds silently (record `mandated_stack: deferred_to_stage_4` if no stack was mentioned, and for any GUI surface silently attach `ui_craft_guardrails` per `references/ui-anti-slop-rules.md`).
-   - Confirm with concise **Goal** and **Constraints** bullets + immediate prompt; write `/specs/01_goal.yaml` and `/specs/01_constraints.yaml` to disk and start Stage 2.
-2. **Stage 2 — Main Features & Saved Data:**
-   - Propose the plain-English **Features** list and saved-data/integration behavior via `socratic-interviewer`, while `ears-compiler` + `constraint-auditor` derive CamelCase glossary nouns and module boundaries silently.
-   - Confirm with concise bullets + immediate prompt; write `/specs/02_glossary.yaml` and `/specs/02_capabilities.yaml` to disk and start Stage 3.
-3. **Stage 3 — Everyday Rules & Tricky Cases (EARS):**
-   - Check only real-world product behavior and unclear-input UX (`ask_user`) across capabilities, while `ears-compiler` translates answers into formal EARS `SHALL` statements, numeric thresholds, timeouts, and `GIVEN/WHEN/THEN` skeletons on disk.
-   - Confirm with concise **Key Behaviors** bullets + immediate prompt; write `/specs/03_business_logic/<capability>.ears.md` (1 per capability) to disk and immediately synthesize Stage 4.
-4. **Stage 4 — Architecture Synthesis & Plain-English Plan Check:**
-   - Synthesize optimal stack (if deferred), storage/process architecture, dependencies, **UI Design System & Anti-Slop Contract** (for GUI apps: domain-matched neutral + single solid accent palette, typography/whitespace hierarchy, literal task-focused microcopy, and explicit ban on the 8 LLM UI smells in `references/ui-anti-slop-rules.md`), and OpenTelemetry schema, writing `/specs/04_architecture.md` and `/specs/04_telemetry_schema.yaml` to disk and running `constraint-auditor` automatically.
-   - Present a short, jargon-free **How We'll Build & Run It** bullet summary (including the recommended stack in 1 simple line so technical users can override if desired) + immediate confirmation prompt (`Looks good — start building` or type changes). Wait for confirmation before Phase B.
+   - Ask concise native Q&A questions ONLY for genuinely open, high-impact `ask_user` forks (skip anything already implied by the prompt); derive concrete `ms`/`RAM` bounds silently (record `mandated_stack: deferred_to_stage_4` if no stack was mentioned, and for any GUI surface silently attach `ui_craft_guardrails` per `references/ui-anti-slop-rules.md`).
+   - Write `/specs/01_goal.yaml` and `/specs/01_constraints.yaml` to disk (confirming only if meaningful product forks were just decided) and advance to Stage 2.
+2. **Stage 2 — Main Features & Domain Boundaries:**
+   - Ask via `socratic-interviewer` ONLY if genuine feature or external-integration forks exist (silently default standard persistence/history), while `ears-compiler` + `constraint-auditor` derive CamelCase glossary nouns and module boundaries silently.
+   - Write `/specs/02_glossary.yaml` and `/specs/02_capabilities.yaml` to disk and advance to Stage 3.
+3. **Stage 3 — Real-World Behavior Forks (EARS):**
+   - Evaluate every capability silently and ask ONLY about domain-specific behavior forks where two users would genuinely want different behavior; silently apply universal UX hygiene defaults (confirm destructive deletes, flag uncertain AI results) while `ears-compiler` writes formal EARS `SHALL` statements, numeric thresholds, timeouts, and `GIVEN/WHEN/THEN` skeletons into `/specs/03_business_logic/<capability>.ears.md` (1 per capability).
+   - Advance immediately to Stage 4.
+4. **Stage 4 — Silent Architecture Synthesis & Final Plain-English Plan Check:**
+   - Silently synthesize the optimal stack (honoring any stack the user explicitly requested upfront, without asking otherwise), storage/process architecture, dependencies, **UI Design System & Anti-Slop Contract** (for GUI apps: domain-matched neutral + single solid accent palette, typography/whitespace hierarchy, literal task-focused microcopy, and explicit ban on the 8 LLM UI smells in `references/ui-anti-slop-rules.md`), and OpenTelemetry schema, writing `/specs/04_architecture.md` and `/specs/04_telemetry_schema.yaml` to disk and running `constraint-auditor` automatically.
+   - Present a short, framework-free plain-English **Plan Summary** of what the app will do for the user (omitting tech stack unless the user explicitly asked for one) + immediate native confirmation prompt (`(Recommended) Looks good — start building` / `Change something`). Wait for confirmation before Phase B.
 
 ### Phase B: Automated Contract Synthesis & Write-Lock (Stage 5)
 1. Invoke `contract-synthesizer` (`effort: medium-high`) to generate zero-implementation contracts in `/contracts/*` (static types/protocols or dynamic gradual type stubs/runtime schemas).
@@ -72,12 +72,12 @@ Run concurrently with strict context isolation (see `references/orchestration-pr
 ### Automated Circuit-Breaker Recovery (`UPSTREAM_DEFECT_TICKET`)
 If Stage 6B or Stage 7 emits an `UPSTREAM_DEFECT_TICKET`:
 1. Halt affected coding tracks immediately (never guess requirements).
-2. Invoke `socratic-interviewer` to ask the user **only** the missing product decision in plain English (with its brief implication, per-choice impacts, and full untruncated display).
+2. Invoke `socratic-interviewer` to ask the user **only** the missing product decision concisely via the native Q&A widget (zero framework or ticket jargon).
 3. Run `<asep_root>/scripts/asep-gate.sh unlock --project . --reason "<ticket_id>"`, update the upstream spec (`/specs/01*–04*`), regenerate affected `/contracts/*` and Vendor B `/tests/*` deltas, re-lock via `asep-gate.sh`, and resume Stage 7.
 
 ### Phase E: Automatic Stage 8 Continuous Triage Setup
 Once Stage 7 passes `asep-gate.sh verify`:
-1. Ask a clear, untruncated plain-English question (briefly explaining why it matters and the impact of enabling vs. skipping, using numbered text options if the native widget would clip): *"Turn on automatic background health & error monitoring for this app?"* (using the sink path already configured in `/specs/04_telemetry_schema.yaml` without making the user pick log paths).
+1. Ask one concise native Q&A question with zero framework jargon: *"Turn on automatic background error monitoring for this app?"* with crisp outcome options (e.g., `Yes — catch errors & slowdowns automatically` / `No — skip background monitoring`), using the sink path already configured in `/specs/04_telemetry_schema.yaml` silently.
 2. Upon confirmation, initialize and start the continuous triage harness:
    ```bash
    python3 <asep_root>/scripts/asep-triage.py --init --project . --telemetry-path <sink_path>

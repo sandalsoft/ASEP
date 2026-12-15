@@ -26,7 +26,7 @@ from typing import Dict, List, Sequence, Tuple
 
 SKILL_DESCRIPTIONS: List[Tuple[str, str]] = [
     ("asep-orchestrator", "Drives Stages 1–8 end-to-end from a plain-English idea"),
-    ("socratic-interviewer", "Asks jargon-free product questions with impacts & confirms summaries"),
+    ("socratic-interviewer", "Asks concise, high-impact product questions & confirms the plan"),
     ("ears-compiler", "Compiles plain-English intent into formal /specs/* on disk"),
     ("constraint-auditor", "Checks hardware, privacy, latency, and cost boundaries"),
     ("contract-synthesizer", "Generates Stage 5 zero-implementation types & schemas"),

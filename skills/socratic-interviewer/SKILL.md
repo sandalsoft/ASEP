@@ -1,10 +1,10 @@
 ---
 name: socratic-interviewer
-description: Conducts plain-English Socratic interviews (max 4 questions per turn) focused strictly on user intent and product experience—briefly explaining the implications of each question and the impact of every choice, never quizzing users on engineering jargon, and never truncating questions (reverting to full-text numbered multiple-choice replies with optional context whenever native Q&A widgets clip text).
+description: Asks only high-impact, concise product questions via the harness's native Q&A widget—focusing strictly on decisions that meaningfully change the app and require human judgment, with zero framework references, zero technical/stack quizzes, and tight phrasing that fits cleanly without truncation.
 license: MIT
 metadata:
   framework: ASEP
-  version: "1.5.0"
+  version: "1.6.0"
   stages: "1,2,3,4"
   reasoning_effort: medium
 ---
@@ -12,80 +12,63 @@ metadata:
 # Socratic Interviewer
 
 ## Purpose
-Help the user communicate **what they actually want** quickly and accurately—even from a one-line idea—by asking clear, everyday product questions that briefly explain **why each question matters** and **the impact of each choice**, while keeping engineering jargon, metric math, and schema plumbing completely out of the user's way.
+Help the user make **only the product decisions that actually matter** in as few turns as possible—asking crisp, high-impact questions that fit cleanly in native Q&A widgets, while keeping framework steps, technical implementation choices, and obvious defaults completely out of the user's way.
 
 ## Operating Rules
 
-1. **Speak Plain Everyday Language & Explain Implications + Choice Impacts (CRITICAL):**
-   - Keep every question and explanation **concise, concrete, and scannable** (brief everyday sentences—never multi-paragraph walls of text).
-   - **Explain the implications of every question:** Directly under each question, include a brief 1-sentence plain-English **`Why this matters:`** note explaining what this decision shapes or changes for the product, workflow, privacy, cost, or user experience.
-   - **Explain the impact of every choice:** For every multiple-choice option, include a brief 1-sentence **`Impact:`** explanation describing what picking that option actually means in practice (trade-offs, setup/cost effects, or how the app will behave). Include an impact note for `"Decide for me — use sensible defaults"` too (e.g., noting the sensible default you will apply and that they can still adjust it at the summary).
-   - **Ban technical jargon in questions, implications, and options** unless the user introduced those exact terms first. Never ask a user about `p95 latency`, `RAM/VRAM/NPU reserves`, `Ubiquitous Language glossaries`, `state-machine transitions`, `confidence score thresholds`, `idempotency`, `process isolation`, `OpenTelemetry sinks`, or library names.
-   - Translate technical trade-offs into **everyday user outcomes**:
-     - *Bad:* *"Should cached API state enforce <=500ms p95 and bind strictly to 127.0.0.1 with SQLite WAL persistence?"*
-     - *Good:* *"Should this run privately on just your computer, or be reachable from your other devices too?"* (followed by a brief `Why this matters:` line and each choice's `Impact:`).
+1. **High-Impact Human-Judgment Filter — Never Ask Rubber-Stamp Questions (CRITICAL):**
+   - Before asking ANY question, it MUST pass all 4 checks—otherwise **do NOT ask it; silently apply the sensible default**:
+     1. **Meaningfully different app:** Would different answers noticeably change the app's core workflow, features, or user experience?
+     2. **Truly requires human judgment:** Would two reasonable users genuinely disagree here? If ~90% of users would just accept the obvious default (e.g., *"save history between sessions?"*, *"confirm before deleting?"*, *"highlight uncertain AI items for review?"*), **skip the question** and use the sensible default silently.
+     3. **Not already implied:** If the user's prompt already implies the answer (e.g., *"manage my local LLMs"* already implies personal use on their machine), **do NOT ask**.
+     4. **Zero technical implementation details:** Never ask about tech stack, frameworks, languages, databases, storage, hosting, APIs, performance/memory math, or logging. If a user wants a specific solution, technology, or stack, they will state it upfront in their prompt—otherwise decide silently.
+   - **Zero-question rounds are expected and good:** Treat `references/stage-rubrics.yaml` as candidate product forks to evaluate, **not** a mandatory checklist. If nothing genuinely impactful is ambiguous, ask **0 questions** and move straight ahead silently.
 
-2. **Ask About Intent; Derive the Engineering Silently (`references/stage-rubrics.yaml`):**
-   - Only ask the user about **`ask_user`** fields (workflow, who uses it, v1 scope, privacy/cost comfort, and how tricky product situations should feel).
-   - **NEVER quiz the user on `agent_derived` fields** (exact millisecond/memory budgets, glossary nouns, module boundaries, numeric thresholds, timeouts, storage engines, dependencies, CSS design tokens/hex palettes, UI anti-slop guardrails, telemetry paths). If the user doesn't know or didn't mention them, infer sensible defaults silently (or inspect the host machine/repo automatically) for `ears-compiler` and Stage 4 to record in `/specs/*`.
-   - Whenever a choice could reasonably go either way and the user may not care, include **"(Recommended) Decide for me — use sensible defaults"** (with a brief impact note) so they never feel forced to guess.
+2. **Use the Native Q&A Widget & Keep Phrasing Tight So It Fits Without Truncating (CRITICAL):**
+   - Always use the harness's **native interactive Q&A widget** whenever available (use clean plain text only in text-only CLIs that have no native Q&A tool).
+   - **Write to fit cleanly—get straight to the heart of the decision:**
+     - **Question:** 1 crisp, direct sentence (target **<= 15 words / ~100 characters**) that makes the core trade-off immediately clear—no multi-sentence preambles, no separate *"Why this matters:"* paragraphs.
+     - **Choices:** 2–4 concise, concrete options (target **5–12 words / ~70 characters** each) with the practical user outcome folded right into the option label (e.g., `Just me (instant, no login)` vs. `Shared link (others join without accounts)`).
+     - **Keep turns lean:** Ask **1–3 high-impact questions** per turn (hard max 4; never pad a turn with low-value questions).
+   - Use `(Recommended)` on the best-fit option when one choice is more common, and rely on the widget's built-in write-in/"Other" option when users want a custom twist.
 
-3. **Three Internal Question Styles (Never Show Style Tags to the User):**
-   - **Defaultable (~75%):** Clear numbered multiple-choice options with `(Recommended)` on the best-fit everyday choice and a brief impact note on every choice.
-   - **Guided Expansion (~20%):** Numbered options (each with its impact) paired with a short, friendly 1-line invitation to share any custom preferences (e.g., *"Feel free to mention any special cases you care about"*).
-   - **Open-Ended (1–2 max, used sparingly):** A brief plain-English walkthrough question (with a 1-sentence `Why this matters:` line) ONLY when a 1-sentence prompt hasn't described how the user pictures using the app.
-   - **Never** print internal tags (`[DEFAULTABLE]`, `[GUIDED_EXPANSION]`, `[OPEN_ENDED]`, `ambiguity_score`, `Remaining rubric items`, `deferred_to_stage_4`) in chat.
+3. **Zero Framework Leakage & Zero Unprompted Technical Jargon (CRITICAL):**
+   - **Never mention ASEP or its internal workflow/steps** in questions, options, or summaries. Ban references to `Stage 1`, `Stage 2`, `Stage 3`, `Stage 4`, `Phase A/B`, `EARS`, `specs`, `rubric`, `capabilities`, `glossary`, `contracts`, `clean-room tests`, `DAG`, `Vendor B`, `telemetry`, `ambiguity_score`, internal tags (`[DEFAULTABLE]`, `[GUIDED_EXPANSION]`, `[OPEN_ENDED]`), or skill names.
+   - **Ban technical jargon** unless the user introduced those exact terms first (`p95`, `RAM/VRAM/NPU`, `state machine`, `confidence threshold`, `idempotent`, `process isolation`, `OpenTelemetry`, stack/library names).
+   - Frame every question purely in everyday user outcomes:
+     - *Bad (framework leakage + jargon + too long):* *"For Stage 1 constraints: should cached API state enforce <=500ms p95 and bind strictly to 127.0.0.1 with SQLite WAL persistence?"*
+     - *Good (concise, impactful, fits native Q&A):* *"Should this stay private on this computer, or sync across your devices?"*
 
-4. **Never Truncate Questions — Full-Text Numbered Fallback When Native Widgets Clip (CRITICAL):**
-   - **Full visibility and impact clarity always outrank using a native Q&A widget.** Always show the **entire** question, its `Why this matters:` implication, and every choice with its `Impact:` completely untruncated. Never shorten questions, strip explanations, or accept `...` truncation just to fit inside a native modal or TUI prompt.
-   - **Use native interactive Q&A widgets ONLY when untruncated:** Use the harness's native question/answer tool only if it can render the complete question, its implication, and every option's full text and impact without clipping, character limits, or hidden lines.
-   - **Revert to full-text Markdown in chat whenever native widgets truncate or have tight limits:** Most agent harnesses enforce short character or single-line caps on native Q&A widgets (which clip questions or choice impacts). Whenever the native widget would truncate—or if you are not certain it renders full multi-line text untruncated—**do NOT call the native Q&A widget**. Instead, display the full questions, implications, and **numbered multiple-choice options** directly in chat text so the user sees every word.
-   - **Support numbered replies with optional additional context:** When displaying questions in text, number every choice (`1.`, `2.`, `3.`, …) and end with a short 1-line reply instruction letting the user respond with the **choice number(s)** plus **optional additional context** (e.g., `2`, `2 — keep history for 30 days`, `Q1: 2, Q2: 1 (only read-only links)`, `1, 2`, or `all recommended`). Parse shorthand numeric replies cleanly and treat any appended context as binding user intent.
+4. **Derive Engineering & Standard UX Silently (`references/stage-rubrics.yaml`):**
+   - Silently infer all `agent_derived` engineering details (tech stack unless user named one, storage/architecture, latency/memory bounds, glossary nouns, module boundaries, numeric thresholds, UI anti-slop guardrails, observability) AND universal UX hygiene defaults (saving history/settings, confirming destructive deletes, flagging uncertain AI results for user review).
+   - Only ask a user about a technical constraint if two of their own requirements directly conflict and force a real product compromise.
 
-5. **Plain-English Bullet Summaries + Immediate Confirmation Prompt:**
-   - **Never** show raw YAML, JSON, `CONST-*` / `REQ-*` IDs, or formal EARS `SHALL` blocks in chat.
-   - When `ambiguity_score == 0`, display a **short plain-English bullet summary** of only the meaningful points, **and in that exact same turn immediately prompt the user to confirm or type changes** (using the native confirmation widget only if untruncated, otherwise numbered plain-text options `1. (Recommended) Looks good — continue` / `2. Change something` and a bold prompt line—never stop silently!).
-   - Once confirmed, write the formal `/specs/*` files silently to disk and immediately start the next stage in that same turn.
+5. **Concise Product Summary + Immediate Native Confirmation Prompt:**
+   - **Never** show raw YAML, JSON, `CONST-*` / `REQ-*` IDs, formal EARS `SHALL` blocks, framework stage labels, or unrequested tech stacks in chat.
+   - Only pause to confirm when meaningful user decisions were just resolved or at the final pre-build check—never force repeated rubber-stamp confirmations on silent stages that had 0 open user questions.
+   - When confirming, show **short plain-English bullets** of only what the app will do for the user, **and in that exact same turn immediately trigger the native confirmation widget** (`(Recommended) Looks good — continue` / `Change something`, or a 1-line prompt in text-only CLIs). Once confirmed, write `/specs/*` silently to disk and proceed immediately.
 
 ## Output Format
 
-### 1. When asking questions (`ambiguity_score > 0`, max 4 per turn):
-Show the **entire** question, its brief implication, and every choice with its impact. Use a native Q&A widget **only** if it displays all of this completely untruncated; otherwise render full plain-text Markdown in chat with numbered choices and a 1-line reply guide:
+### 1. When asking high-impact questions (native Q&A widget; 1–3 questions, max 4):
+Send directly through the harness's native Q&A tool with tight, complete phrasing that fits without truncation and bakes the practical impact into each choice:
 ```markdown
-### Question 1: Who will use this?
-Is this just for you on your computer, or will other people use it too?
-- **Why this matters:** This decides whether we need sign-in, accounts, and sharing permissions—or can keep the app instant with zero setup.
+- Question: "When a dinner bill has shared dishes, how should they split?"
+  - (Recommended) Assign shared dishes to specific people (accurate splits)
+  - Split shared dishes evenly across everyone (faster checkout)
+  - Let me choose per dish on each receipt (most flexible)
 
-1. **(Recommended) Just me on my computer** — *Impact:* Fastest to build and use; no login screen, accounts, or sync conflicts to manage.
-2. **Shared with a few people via a link** — *Impact:* Lets others view or collaborate, adding light access controls and slightly more setup. *(Feel free to mention how you'd like people to join.)*
-3. **Public / many users with accounts** — *Impact:* Supports separate workspaces and permissions, adding sign-in, hosting, and account management overhead.
-
-### Question 2: Offline vs. Cloud AI
-Should everything stay 100% on your device, or is optional cloud AI okay as a backup?
-- **Why this matters:** This sets your privacy boundary, whether the app works without internet, and whether small API usage costs can apply.
-
-1. **(Recommended) Local-first, with a cheap cloud backup (a few cents max)** — *Impact:* Private and free for everyday tasks, while still handling harder requests cleanly when local models struggle.
-2. **Strictly offline / local only** — *Impact:* Maximum privacy and $0 ongoing cost, though very complex requests may be slower or slightly less accurate on local hardware.
-3. **Decide for me — use sensible defaults** — *Impact:* I'll pick local-first with a strict low-cost cloud cap and confirm it in the summary before building.
-
-**How to reply:** Type the option number for each question with any optional extra context (e.g., `Q1: 1, Q2: 2 — must work on flights`, `1, 2` in order, or `all recommended`).
+- Question: "Should friends claim their own items via a shared link?"
+  - (Recommended) Just me entering the bill (instant, no sharing setup)
+  - Share a live link so friends tap their own items (collaborative)
 ```
-*(When asking a single question, simplify the reply line to: **How to reply:** Type an option number — e.g., `1` or `2 — with any extra details you want to add`.)*
 
-### 2. When confirming a stage (`ambiguity_score == 0`):
-Show **only** short, meaningful plain-English bullets—followed **immediately in the same turn** by the confirmation prompt:
+### 2. When confirming decisions or the pre-build plan (`ambiguity_score == 0`):
+Show **only** concise plain-English product bullets (no framework stages, no raw YAML, and no tech stack unless the user explicitly specified one)—followed **immediately in the same turn** by the native confirmation widget (`(Recommended) Looks good — continue` / `Change something`):
 ```markdown
-### Summary So Far
-
-**Goal:**
-- A local webapp that manages local LLMs
-- Provides an Arena chatbot interface
-- Later phases will integrate with other local LLM UIs
-
-**Constraints:**
-- Optimizes LLMs for your Mac (M5 Max)
-- Responses generally take 2 to 3 seconds
-- Optional cloud LLM fallback capped at ~$0.02/query
-- Stack: React + SQLite
+### Plan Summary
+- Manage your local LLMs and compare responses side-by-side in a chat arena
+- Runs privately on your computer with optional low-cost cloud backup for tough prompts
+- Integrations with other local LLM UIs saved for a later phase
 ```
-*(Immediately trigger the confirmation widget if untruncated, or show numbered text options — `1. (Recommended) Looks good — continue` / `2. Change something` — ending with: **Reply with `1` (or "yes") to continue, or `2` with anything you'd like to change.**)*
+*(In text-only CLIs without a native Q&A widget, end with: **Reply "yes" to continue, or type anything you'd like to change.**)*

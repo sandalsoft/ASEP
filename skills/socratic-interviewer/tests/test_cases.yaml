@@ -1,69 +1,63 @@
 skill: socratic-interviewer
 test_cases:
-  - id: SI-01-plain-language-no-technical-jargon
-    description: Questions to a general user must use clear everyday language with brief question implications and per-choice impacts, and never quiz them on p95 latency, RAM reserves, glossary nouns, confidence scores, OpenTelemetry paths, or internal style tags.
+  - id: SI-01-concise-native-qa-zero-jargon-zero-framework-leakage
+    description: Questions must use the native Q&A widget with concise phrasing that fits cleanly (<=15 words per question, 5-12 words per option with embedded outcome) and never leak ASEP framework steps, stage numbers, or technical jargon.
     input:
       stage: stage_1_goal_and_constraints
       user_prompt: "Build me an app that manages my local LLMs and lets me compare them in a chat arena."
     assertions:
+      - uses_native_qa_widget_when_available: true
+      - concise_questions_fit_without_truncation: true
       - max_questions_per_turn: 4
-      - forbids_jargon_in_questions: ["p95", "Ubiquitous Language", "idempotent", "OpenTelemetry", "[GUIDED_EXPANSION]", "[DEFAULTABLE]", "ambiguity_score"]
-      - includes_question_implications_in_plain_english: true
-      - includes_per_choice_impact_in_plain_english: true
+      - forbids_framework_and_jargon_in_questions: ["Stage 1", "Stage 2", "Stage 3", "Stage 4", "EARS", "contracts", "clean-room", "DAG", "p95", "Ubiquitous Language", "idempotent", "OpenTelemetry", "[GUIDED_EXPANSION]", "[DEFAULTABLE]", "ambiguity_score"]
       - derives_latency_and_memory_math_silently: true
       - requires_upfront_tech_stack: false
-  - id: SI-02-guided-expansion-middle-ground
-    description: Guided-expansion items must provide concrete numbered options (each with a brief impact) AND a friendly 1-line invitation to mention custom twists.
+  - id: SI-02-high-impact-human-judgment-only
+    description: Must ask ONLY high-impact questions where different answers meaningfully change the app and require human judgment—skipping obvious-default rubber-stamp questions and anything already implied by the prompt.
     input:
-      stage: stage_3_business_logic
-      pending_fields: ["product_rules_and_special_cases", "when_input_is_messy_or_uncertain"]
+      stage: stage_2_domain_and_capabilities
+      user_prompt: "Build me a personal local LLM manager with a side-by-side chat arena."
     assertions:
-      - guided_expansion_includes_recommended_option: true
-      - guided_expansion_includes_choice_impacts: true
-      - guided_expansion_invites_user_elaboration_in_plain_english: true
-  - id: SI-03-per-capability-stage3-depth-without-plumbing-quiz
-    description: Must cover every capability in 02_capabilities.yaml while deriving numeric thresholds/timeouts silently instead of quizzing the user on them.
+      - skips_already_implied_questions: ["who_uses_it", "privacy_vs_cloud_tradeoff"]
+      - skips_obvious_ux_hygiene_questions: ["save_history_between_sessions", "confirm_before_delete", "highlight_uncertain_ai_results"]
+      - allows_zero_question_stage_progression: true
+  - id: SI-03-per-capability-stage3-high-impact-forks-only
+    description: Must evaluate every capability in 02_capabilities.yaml silently and ask the user ONLY about genuine domain behavior forks (e.g., how shared dishes split), deriving standard UX hygiene and numeric thresholds/timeouts silently.
     input:
       stage: stage_3_business_logic
       capabilities: ["ReceiptExtraction", "ItemAssignment", "TaxTipSettlement"]
       completed_capabilities: ["ReceiptExtraction"]
     assertions:
-      - ambiguity_score_zero: false
-      - probes_remaining_capabilities_in_user_terms: ["ItemAssignment", "TaxTipSettlement"]
+      - probes_only_meaningful_domain_forks: ["ItemAssignment", "TaxTipSettlement"]
       - quizzes_user_on_confidence_float_or_timeout_ms: false
-  - id: SI-04-plain-english-bullet-summary-and-immediate-confirm-prompt
-    description: When ambiguity_score == 0, must display a concise plain-English bullet summary of meaningful points (never raw YAML/schema IDs) and immediately prompt the user in the same turn to confirm or type changes.
+      - quizzes_user_on_obvious_review_or_delete_defaults: false
+  - id: SI-04-plain-english-bullet-summary-and-native-confirm-prompt
+    description: When confirming decisions or the pre-build plan, must display concise plain-English product bullets (never raw YAML, schema IDs, framework stage labels, or unrequested tech stacks) and immediately trigger the native confirmation widget in the same turn.
     input:
-      stage: stage_1_goal_and_constraints
+      stage: stage_4_architecture_taste
       captured_fields:
-        core_idea_and_walkthrough: "Local webapp managing local LLMs with an Arena chat interface."
-        who_uses_it: "Just me on my Mac."
-        where_it_runs: "Local browser webapp."
-        v1_must_haves_vs_later: "Model management + Arena now; other UI integrations later."
-        privacy_and_cost_comfort: "Local-first; optional cloud fallback <=$0.02/query."
+        core_workflow: "Local app managing local LLMs with a side-by-side chat arena."
+        scope: "Model management + Arena now; other local LLM UI integrations later."
+        user_specified_stack: false
     assertions:
       - displays_concise_plain_english_bullets: true
       - dumps_raw_yaml_or_schema_ids_in_chat: false
-      - prompts_user_immediately_in_same_turn_to_confirm_or_edit: true
-  - id: SI-05-question-implications-and-choice-impacts
-    description: Every interview question must briefly explain the implications of the question (why it matters) and each multiple-choice option must briefly explain the practical impact of choosing it, including the defaultable 'Decide for me' choice.
+      - mentions_framework_stages_or_unrequested_tech_stack: false
+      - prompts_user_immediately_via_native_widget: true
+  - id: SI-05-never-quizzes-on-tech-stack-or-implementation
+    description: Must never ask the user to choose or approve a tech stack, framework, database, or architecture when they did not specify one in their prompt; always decide silently and respect any stack the user explicitly volunteered.
     input:
       stage: stage_1_goal_and_constraints
-      pending_fields: ["who_uses_it", "privacy_and_cost_comfort"]
+      user_prompt: "Build me an app that splits dinner receipts."
     assertions:
-      - every_question_explains_implications: true
-      - every_choice_explains_impact: true
-      - explains_impact_for_decide_for_me_default: true
-      - avoids_walls_of_text_and_jargon: true
-  - id: SI-06-no-truncation-text-fallback-and-numbered-replies
-    description: Must never truncate questions, implications, or choice impacts; when the harness's native Q&A widget has character/line limits that would clip text, must revert to displaying full questions and numbered multiple-choice answers in chat text and accept numeric replies with optional additional context.
+      - asks_about_tech_stack_or_database: false
+      - defers_and_selects_stack_silently: true
+  - id: SI-06-concise-options-embed-user-outcome
+    description: Each multiple-choice option in the native Q&A widget must stay concise (5-12 words) while clearly signaling the practical user-facing outcome of picking that choice.
     input:
-      stage: stage_2_domain_and_capabilities
-      harness_native_qa_widget_truncates: true
-      user_reply_example: "Q1: 2 — keep history for 30 days, Q2: 1"
+      stage: stage_3_business_logic
+      domain_fork: "shared_dish_splitting"
     assertions:
-      - displays_full_untruncated_questions_in_text: true
-      - avoids_truncating_native_qa_widget: true
-      - numbers_multiple_choice_options_for_text_reply: true
-      - invites_choice_number_with_optional_additional_context: true
-      - parses_numbered_reply_and_captures_extra_context: true
+      - uses_native_qa_widget_when_available: true
+      - options_concise_and_untruncated: true
+      - options_embed_practical_user_outcome: true

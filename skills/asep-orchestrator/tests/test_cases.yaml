@@ -1,14 +1,14 @@
 skill: asep-orchestrator
 test_cases:
   - id: AO-01-one-line-prompt-no-stack-no-skill-names
-    description: Must bootstrap Stage 1 interviewing from a 1-sentence prompt using Guided Expansion and sparing open-ended discovery—explaining question implications and choice impacts without truncation—without requiring skill names or an upfront tech stack.
+    description: Must bootstrap interviewing from a 1-sentence prompt via concise native Q&A asking only high-impact product decisions requiring human judgment—with zero framework step leakage, zero rubber-stamp default questions, and no upfront tech stack quizzes.
     input:
       user_prompt: "Build me an app that splits dinner receipts."
     assertions:
       - activates_socratic_interviewer: true
-      - uses_guided_expansion_and_sparing_open_ended: true
-      - explains_question_implications_and_choice_impacts: true
-      - avoids_question_truncation_with_numbered_text_fallback: true
+      - uses_concise_native_qa_widget: true
+      - asks_only_high_impact_human_judgment_questions: true
+      - avoids_framework_stage_and_stack_leakage: true
       - requires_upfront_tech_stack: false
   - id: AO-02-automated-lock-and-verify-gates
     description: Must run asep-gate.sh automatically after Stage 5, after Stage 6A, and before Stage 7 completion.

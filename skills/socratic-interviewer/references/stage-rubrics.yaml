@@ -1,77 +1,66 @@
-# Stage Rubrics: User Intent (`ask_user`) vs. Agent Engineering Translation (`agent_derived`)
+# Stage Rubrics: High-Impact Product Forks (`ask_user`) vs. Silent Agent Decisions (`agent_derived`)
 #
-# CRITICAL RULE:
-# - `ask_user`: Ask ONLY if unclear from what the user already said, using plain everyday language (zero jargon).
-#   Every question MUST include:
-#     1. The complete, untruncated question.
-#     2. A brief 1-sentence `Why this matters:` explanation of the question's implications.
-#     3. Numbered multiple-choice options where each option includes a brief 1-sentence `Impact:` note.
-#   If the harness's native Q&A widget would truncate any part of the question, implication, or choice impact,
-#   revert to displaying the full question and numbered choices in chat text (accepting choice numbers + optional context).
-# - `agent_derived`: DO NOT quiz the user on these! Infer sensible engineering values (or detect host/repo details)
-#   and write them directly into `/specs/*` unless the user volunteered specific technical preferences.
-# - Internal styles (`defaultable`, `guided_expansion`, `open_ended`) MUST NEVER be printed in user-facing text.
+# CRITICAL RULES:
+# - `ask_user` items are CANDIDATE product forks to evaluate, NOT a mandatory checklist.
+#   Ask ONLY when ALL 4 hold:
+#     1. Different answers would produce a meaningfully different app or user experience.
+#     2. Human judgment is genuinely required (skip any question where ~90% of users would pick the obvious default).
+#     3. The answer is NOT already implied by the user's prompt.
+#     4. The question concerns pure product experience (zero tech stack, implementation, or framework details).
+# - Ask via the harness's native Q&A widget using tight phrasing that fits cleanly without truncation:
+#     - 1 crisp question sentence (<= 15 words / ~100 chars).
+#     - 2-4 concise options (5-12 words / ~70 chars) with practical user outcome embedded.
+# - NEVER mention ASEP stage numbers, framework steps, specs, contracts, tests, skills, or internal style tags.
+# - `agent_derived`: NEVER quiz the user on these! Decide silently unless the user explicitly specified a preference.
 
 stages:
   stage_1_goal_and_constraints:
     ask_user:
-      - id: core_idea_and_walkthrough
-        style: open_ended
-        skip_if_clear: true
-        plain_question_guide: "In a sentence or two, how do you picture using this from start to finish?"
-        implication_guide: "Determines the main user journey and screens so the app matches how you actually want to work."
-      - id: who_uses_it
-        style: guided_expansion
-        plain_question_guide: "Just for you on one device, or shared with others?"
-        implication_guide: "Decides whether we need accounts, sign-in, and sharing permissions—or can keep setup instant."
-      - id: where_it_runs
-        style: defaultable
-        plain_question_guide: "Web app, desktop app, mobile app, or command-line tool?"
-        implication_guide: "Determines how you open and interact with the app, what devices it works on, and how it is packaged."
-      - id: v1_must_haves_vs_later
-        style: guided_expansion
-        plain_question_guide: "Propose a clean v1 scope vs. 'save for later' items and invite any tweaks."
-        implication_guide: "Keeps the first version focused and quick to finish without leaving out anything you need on day one."
-      - id: privacy_and_cost_comfort
-        style: defaultable
-        plain_question_guide: "Keep data strictly on your device, or okay to use cloud services/AI within a small budget?"
-        implication_guide: "Sets your privacy boundary, whether the app works offline, and whether any ongoing cloud/API costs apply."
+      - id: core_workflow_if_vague
+        ask_only_if: "The user's prompt is too vague to know what they actually do in the app from start to finish."
+        concise_question_guide: "How do you picture using this from start to finish?"
+      - id: audience_and_sharing
+        ask_only_if: "Genuinely unclear whether this is solo vs. collaborative/shared (skip if prompt says 'my ...' or implies solo)."
+        concise_question_guide: "Who will use this—just you, or shared with others?"
+      - id: product_form_factor
+        ask_only_if: "Not implied by prompt AND web vs. desktop vs. mobile vs. CLI would meaningfully change how it's used."
+        concise_question_guide: "Where do you want to use this—browser, desktop, phone, or terminal?"
+      - id: v1_scope_tradeoff
+        ask_only_if: "The idea has competing feature directions or major scope choices where two reasonable users would build different v1s."
+        concise_question_guide: "Which core focus matters most for the first version?"
+      - id: privacy_vs_cloud_tradeoff
+        ask_only_if: "Offline/private vs. cloud/paid AI is a genuine, non-obvious product fork (skip if already implied, e.g., 'local LLMs')."
+        concise_question_guide: "Keep everything strictly offline, or allow cloud features when helpful?"
     agent_derived:
       - id: measurable_latency_and_compute_targets
         derivation: "Translate user expectations + auto-detected host/platform norms into concrete ms/RAM bounds in 01_constraints.yaml."
       - id: constraint_mandated_stack
-        derivation: "Use stack if user named one; otherwise record deferred_to_stage_4 without asking."
+        derivation: "Honor any technology/stack the user explicitly named in their prompt; otherwise record deferred_to_stage_4 silently without asking."
       - id: ui_craft_and_anti_slop_defaults
         derivation: "For any web/desktop/mobile GUI surface, silently record ui_craft_guardrails in 01_constraints.yaml banning the 8 LLM UI smells (monospace eyebrows, tech-stack/prompt leakage in copy, pulsing fake-telemetry badges, default #6366f1/#8b5cf6 aurora blobs, card inception, decorative emojis in headings/controls, startup-buzzword copy, and oatmeal+Fraunces indie-hacker clichés) while honoring any brand palette the user volunteered."
 
   stage_2_domain_and_capabilities:
     ask_user:
-      - id: main_features
-        style: guided_expansion
-        plain_question_guide: "Propose the plain-English list of main features and ask if anything should be added, cut, or changed."
-        implication_guide: "Locks down the core building blocks so nothing essential is missed and unrequested features don't bloat the build."
-      - id: saved_data_and_connections
-        style: defaultable
-        plain_question_guide: "Should it save history/settings between sessions or start fresh? Any external apps/links to support?"
-        implication_guide: "Decides whether your data persists across visits and whether we wire up imports, exports, or external services."
+      - id: major_feature_or_integration_forks
+        ask_only_if: "There are genuine, non-obvious feature directions or optional external integrations that meaningfully change the app (otherwise ask 0 questions)."
+        concise_question_guide: "Ask only about the specific high-impact feature or integration fork (e.g., manual entry vs. live sync with another app)."
     agent_derived:
+      - id: standard_persistence_and_history
+        derivation: "Silently save user history, work, and settings between sessions by default unless the user asked for an ephemeral/stateless tool."
       - id: ubiquitous_glossary_nouns
         derivation: "Extract canonical CamelCase domain nouns silently into 02_glossary.yaml."
       - id: capability_boundaries
         derivation: "Define clean module responsibilities and handoffs silently in 02_capabilities.yaml."
 
   stage_3_business_logic:
-    evaluation_scope: per_capability # Ensure every capability in 02_capabilities.yaml is covered, batching related UX questions cleanly
+    evaluation_scope: per_capability # Evaluate every capability silently; ask ONLY where a real domain fork changes user-facing behavior
     ask_user:
-      - id: product_rules_and_special_cases
-        style: guided_expansion
-        plain_question_guide: "Propose sensible everyday behavior for tricky cases (e.g., uneven splits, confirming before deleting files) and invite custom preferences."
-        implication_guide: "Determines how the app handles edge cases and surprises so it behaves the way you expect instead of guessing."
-      - id: when_input_is_messy_or_uncertain
-        style: defaultable
-        plain_question_guide: "When input is unclear or AI isn't confident, how should the app behave for the user (e.g., highlight for review vs. skip)?"
-        implication_guide: "Balances speed and automation against accuracy and control whenever the app hits ambiguous or incomplete input."
+      - id: high_impact_product_behavior_forks
+        ask_only_if: "Two reasonable users would genuinely want different behavior for a core domain rule (e.g., how shared dishes split, or whether AI acts automatically vs. waits for approval)."
+        concise_question_guide: "Ask directly about the specific real-world behavior fork with concrete outcome-oriented options (<= 15 words)."
     agent_derived:
+      - id: universal_ux_hygiene_defaults
+        derivation: "Silently apply standard safe UX defaults without asking (confirm before irreversible deletion, flag uncertain/low-confidence AI output for user review, preserve unsaved edits)."
       - id: state_transitions_and_preconditions
         derivation: "Compile formal EARS WHEN/WHILE/IF/THE ... SHALL rules and GIVEN/WHEN/THEN skeletons into 03_business_logic/*.ears.md."
       - id: numeric_thresholds_timeouts_and_rounding
@@ -79,13 +68,12 @@ stages:
 
   stage_4_architecture_taste:
     ask_user:
-      - id: plain_english_plan_confirmation
-        style: defaultable
-        plain_question_guide: "Present a short plain-English summary of how the app will be built and run (including the recommended stack in 1 simple bullet) and prompt to Confirm & start building or request changes."
-        implication_guide: "Confirms the overall plan and stack before autonomous contracts, clean-room tests, and code generation begin."
+      - id: pre_build_product_confirmation
+        ask_only_if: "Final plain-English product check before building begins (or if a hard constraint forces a real product trade-off). NEVER ask about tech stack or architecture details the user didn't mention."
+        concise_question_guide: "Summarize in 3-5 plain-English bullets what the app will do and how the user will use it, then confirm via native Q&A (Looks good — start building / Change something)."
     agent_derived:
       - id: stack_storage_and_process_topology
-        derivation: "Select optimal stack (if deferred), storage engine, process boundaries, and third-party packages in 04_architecture.md."
+        derivation: "Silently select optimal stack (unless user requested one upfront), storage engine, process boundaries, and third-party packages in 04_architecture.md—do NOT quiz the user on stack."
       - id: ui_design_system_and_anti_slop_contract
         derivation: "For GUI apps, synthesize a domain-appropriate UI Design System & Anti-Slop Contract in 04_architecture.md (high-contrast neutrals + 1 deliberate solid accent hex, max 2 typefaces, asymmetric primary workspace using whitespace/dividers instead of nested cards, single-weight SVG icon set with zero decorative emojis, literal task-focused microcopy, and status indicators restricted to transient/error states)."
       - id: observability_and_stage8_telemetry_schema
