@@ -1,0 +1,8 @@
+# Independent code audit
+
+Run once after the first verified build and after major agent-written changes. This advisory pass has no authority to edit files, run project code, alter locks or merge anything.
+
+1. Give the finder and a fresh second reviewer separate read-only snapshots of tracked source, tests, build files and configuration. Exclude secrets and history. Provide no write tools, helper approvals or repository credentials. Neither agent may be the blinded test writer. If safe isolation is unavailable, produce unverified leads only.
+2. Run `python3 <asep_root>/scripts/code_audit.py PROJECT` as a starting point. It returns Python candidates only. Assign the finder every source and test file across languages. Report files skipped. Look for assertions that cannot fail, wrappers that add no behavior and duplicated decisions. Cite exact locations and evidence. Count overlapping lines once.
+3. Pass each candidate and locations to the second reviewer. Ask them to prove it is necessary. Trace configuration, external callers, loading by name, API stability, test fixtures, historical regressions and distinct invariants. A public adapter registered in configuration can be essential. The constant assertion in the validator's generated test is a lock fixture. Keep both when these uses are confirmed.
+4. Return a table in chat with location, category, evidence, strongest defense, risk, estimated removable lines and verdict (keep, proposed removal or unverified). Group duplicates. Surface real bugs separately. Unreviewed or disputed findings stay in place. Never remove tests during the audit. Confirm original files and manifest are unchanged. Preserve the existing mandatory UI verification.
