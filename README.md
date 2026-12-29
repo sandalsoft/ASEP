@@ -342,3 +342,5 @@ Run `python3 ~/.asep/scripts/skill_evals.py` for local repair patterns. Two inde
 ### Code quality
 
 The [two-agent audit](skills/asep-orchestrator/references/code-review.md) is advisory. Run `python3 ~/.asep/scripts/code_audit.py .` for Python leads. The finder covers other languages manually and a second reviewer challenges each finding. Only the existing UI checks block verification.
+
+Test removal is a [separate lead decision](skills/asep-orchestrator/references/code-review.md). The maintenance script has no general helper preapproval. Use a separate writable checkout inaccessible to reviewers. Unsupported selections remain report-only.

@@ -209,6 +209,10 @@ def append_audit(event: str, detail: str) -> None:
         f.write(f"{ts}\t{event}\t{detail}\n")
 
 
+if (asep_dir / "maintenance-pending").exists() and action != "status":
+    if action != "verify" or os.getenv("ASEP_VERIFY_TRANSACTION") != "1":
+        sys.exit("Pending test maintenance. Inspect maintenance.log and restore or finish before continuing.")
+
 if action in ("lock-contracts", "lock-verification"):
     scopes_to_add = ["contracts"] if action == "lock-contracts" else ["tests", "evals"]
     missing_dirs = [s for s in scopes_to_add if not (project / s).exists()]
