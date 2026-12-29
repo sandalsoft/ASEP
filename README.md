@@ -326,3 +326,7 @@ python3 scripts/validate-skills.py
 ## Publishing ASEP
 
 Run `python3 scripts/validate-skills.py` locally. Submit a PR against `master`. GitHub Actions runs validation with PyYAML and again without site packages. Agents may merge their own eligible fixes after the current checks succeed and review feedback is resolved. Follow [maintainer instructions](AGENTS.md) to sync after merge.
+
+### Session retention
+
+Setup reports whether user defaults cover six months. Run `python3 ~/.asep/scripts/history.py --ask` to review changes. Claude Code and Gemini CLI can extend supported settings to 184 days. Each edit requires a separate yes and creates a private backup of existing settings. A cap can expire records earlier. Other tools, ambiguous formats and policy overrides remain unverified. General preapproval never authorizes history changes.
