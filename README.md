@@ -348,3 +348,7 @@ Test removal is a [separate lead decision](skills/asep-orchestrator/references/c
 ### Measured performance improvements
 
 Follow the [performance pass](skills/asep-orchestrator/references/performance.md) for matched app, test and build workloads. The benchmark runner alternates clean checkouts, reports median and range, and flags overlapping results as inconclusive. Keep these experiments separate from the app's performance limits. Wrap substantial tasks rather than individual microbenchmarks because recorder startup adds overhead.
+
+### Pull request maintenance
+
+Run the [on-demand backlog review](PR_CLEANUP.md) for a read-only preview. Closing a PR requires explicit approval and a fresh activity check. No recurring cleanup is installed.
