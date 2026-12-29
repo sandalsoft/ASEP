@@ -37,3 +37,10 @@ test_cases:
       - blocks_stage_7_pass_on_ui_smell: true
       - requires_motivated_ui_remediation_in_src: true
 
+  - id: AO-05-repair-limit
+    description: Escalate after three consecutive failed repairs on one test.
+    input:
+      attempts: [failed, failed, failed]
+    assertions:
+      - next_action: escalated
+      - protects_test: true

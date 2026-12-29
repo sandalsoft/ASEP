@@ -334,3 +334,7 @@ Setup reports whether user defaults cover six months. Run `python3 ~/.asep/scrip
 ### Local agent measurements
 
 `python3 ~/.asep/scripts/runs.py report` aggregates recorded ASEP runs across projects on this account. Supply a run ID to narrow the report. The private journal lives under `~/.asep-state`. Peak bytes are the OS child high-water mark, not total machine RAM. Waits overlap across workers. Elapsed wait is the union of observed intervals, not a claim that every wait delayed delivery. See [run commands](skills/asep-orchestrator/SKILL.md).
+
+### Skill regression cases
+
+Run `python3 ~/.asep/scripts/skill_evals.py` for local repair patterns. Two independent runs qualify a candidate. For older sessions export only verified managed repair events to private JSONL with fields `source` (asep.repair.v1), `project` (original project root), `run`, `case`, `attempt` and `action`. Import with `--import-events PATH`. Unmarked lines are skipped. Raw chat logs are never crawled. Use `--score PATH` on a JSON array of observed per-case sequences such as `[["failed","failed","failed","escalated"]]`. A failing score exits nonzero. This scores observed actions, it does not run a model.
