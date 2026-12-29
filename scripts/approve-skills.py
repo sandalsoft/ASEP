@@ -382,13 +382,12 @@ def prompt_user_consent() -> Tuple[bool, str]:
         return False, "non-tty"
 
     try:
-        tty = open("/dev/tty", "r+", encoding="utf-8")
+        tty = open("/dev/tty", "r", encoding="utf-8")
     except OSError:
         return False, "no-dev-tty"
 
     with tty:
-        tty.write(f"Pre-approve these {len(SKILL_DESCRIPTIONS)} ASEP skills and {len(HELPER_COMMANDS)} local helper commands now? [Y/n]: ")
-        tty.flush()
+        print(f"Pre-approve these {len(SKILL_DESCRIPTIONS)} ASEP skills and {len(HELPER_COMMANDS)} local helper commands now? [Y/n]: ", end="", flush=True)
         answer = tty.readline()
         if answer == "":
             return False, "eof"

@@ -84,11 +84,10 @@ def main():
             raw = path.read_bytes() if path.exists() else None
             data = json.loads(raw) if raw is not None else {}
             diff = proposal(agent, data)
-            print(agent, path, diff or "six months covered by user policy")
+            print(agent, path, "Proposed change: " + diff if diff else "six months covered by user policy")
             if diff and args.ask and sys.stdout.isatty():
-                with open("/dev/tty", "r+") as tty:
-                    tty.write("Affects all projects and may use more disk. Apply this change? [y/N] ")
-                    tty.flush()
+                with open("/dev/tty", "r", encoding="utf-8") as tty:
+                    print("Affects all projects and may use more disk. Apply this change? [y/N] ", end="", flush=True)
                     if tty.readline().strip().lower() in ("yes", "y"):
                         save(path, raw, data)
         except (ValueError, TypeError, AttributeError, OSError):
