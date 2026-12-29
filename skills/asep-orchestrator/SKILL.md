@@ -4,7 +4,7 @@ description: End-to-end Autonomous Software Engineering Protocol (ASEP) orchestr
 license: MIT
 metadata:
   framework: ASEP
-  version: "1.7.0"
+  version: "1.8.0"
   stages: "1,2,3,4,5,6A,6B,7,8"
   reasoning_effort: high
   role: orchestrator
@@ -80,6 +80,10 @@ If Stage 6B or Stage 7 emits an `UPSTREAM_DEFECT_TICKET`:
 ### Independent code review
 
 After verification, follow [the report-only two-agent audit](references/code-review.md). Preserve the locked tests and keep the app monitoring choice independent.
+
+### Performance after verification
+
+Run the [matched performance pass](references/performance.md) once the build passes. Wrap substantive commands such as builds and test runs. Batch tiny checks where possible because starting the recorder itself takes time. Do not wrap individual benchmark samples in the recorder.
 
 ### Phase E: Automatic Stage 8 Continuous Triage Setup
 Once Stage 7 passes `asep-gate.sh verify`:

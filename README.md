@@ -344,3 +344,7 @@ Run `python3 ~/.asep/scripts/skill_evals.py` for local repair patterns. Two inde
 The [two-agent audit](skills/asep-orchestrator/references/code-review.md) is advisory. Run `python3 ~/.asep/scripts/code_audit.py .` for Python leads. The finder covers other languages manually and a second reviewer challenges each finding. Only the existing UI checks block verification.
 
 Test removal is a [separate lead decision](skills/asep-orchestrator/references/code-review.md). The maintenance script has no general helper preapproval. Use a separate writable checkout inaccessible to reviewers. Unsupported selections remain report-only.
+
+### Measured performance improvements
+
+Follow the [performance pass](skills/asep-orchestrator/references/performance.md) for matched app, test and build workloads. The benchmark runner alternates clean checkouts, reports median and range, and flags overlapping results as inconclusive. Keep these experiments separate from the app's performance limits. Wrap substantial tasks rather than individual microbenchmarks because recorder startup adds overhead.
