@@ -21,3 +21,4 @@ jobs:
       - run: python3 -m pip install PyYAML==6.0.2
       - run: python3 scripts/validate-skills.py
       - run: python3 -S scripts/validate-skills.py
+      - run: exit 1 # temporary branch protection test
