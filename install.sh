@@ -88,6 +88,12 @@ main() {
   ln -sfn "$ASEP_HOME/scripts/asep-ui-audit.py" "$LOCAL_BIN/asep-ui-audit"
   ln -sfn "$ASEP_HOME/scripts/approve-skills.py" "$LOCAL_BIN/asep-approve"
 
+  if [ "$APPROVE_MODE" = interactive ]; then
+    python3 "$ASEP_HOME/scripts/history.py" --ask
+  else
+    python3 "$ASEP_HOME/scripts/history.py"
+  fi
+
   case "$APPROVE_MODE" in
     approve)
       python3 "$ASEP_HOME/scripts/approve-skills.py" --asep-home "$ASEP_HOME" --approve
