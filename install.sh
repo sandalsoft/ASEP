@@ -62,14 +62,16 @@ main() {
   printf '==> Installing ASEP into %s...\n' "$ASEP_HOME"
 
   if [ -d "$ASEP_HOME/.git" ]; then
+    git -C "$ASEP_HOME" diff --quiet HEAD -- || { echo 'Local installation has changes' >&2; return 1; }
     printf '==> Existing installation found; pulling latest (%s)...\n' "$ASEP_BRANCH"
     if [ -f "$ASEP_HOME/.git/shallow" ]; then
       git -C "$ASEP_HOME" fetch --unshallow origin "$ASEP_BRANCH" </dev/null >/dev/null 2>&1 || git -C "$ASEP_HOME" fetch origin "$ASEP_BRANCH" </dev/null
     else
       git -C "$ASEP_HOME" fetch origin "$ASEP_BRANCH" </dev/null
     fi
-    git -C "$ASEP_HOME" checkout -q "$ASEP_BRANCH" </dev/null 2>/dev/null || true
-    git -C "$ASEP_HOME" merge --ff-only FETCH_HEAD </dev/null >/dev/null 2>&1 || git -C "$ASEP_HOME" pull --ff-only </dev/null
+    git -C "$ASEP_HOME" checkout -q "$ASEP_BRANCH" </dev/null
+    git -C "$ASEP_HOME" merge --ff-only FETCH_HEAD </dev/null
+    test "$(git -C "$ASEP_HOME" rev-parse HEAD)" = "$(git -C "$ASEP_HOME" rev-parse FETCH_HEAD)" || return 1
   else
     mkdir -p "$(dirname "$ASEP_HOME")"
     git clone --branch "$ASEP_BRANCH" "$ASEP_REPO_URL" "$ASEP_HOME" </dev/null
