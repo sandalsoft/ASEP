@@ -4,7 +4,7 @@ description: End-to-end Autonomous Software Engineering Protocol (ASEP) orchestr
 license: MIT
 metadata:
   framework: ASEP
-  version: "1.5.0"
+  version: "1.6.0"
   stages: "1,2,3,4,5,6A,6B,7,8"
   reasoning_effort: high
   role: orchestrator
@@ -76,6 +76,10 @@ If Stage 6B or Stage 7 emits an `UPSTREAM_DEFECT_TICKET`:
 1. Halt affected coding tracks immediately (never guess requirements).
 2. Invoke `socratic-interviewer` to ask the user **only** the missing product decision concisely via the native Q&A widget (zero framework or ticket jargon).
 3. Run `<asep_root>/scripts/asep-gate.sh unlock --project . --reason "<ticket_id>"`, update the upstream spec (`/specs/01*–04*`), regenerate affected `/contracts/*` and Vendor B `/tests/*` deltas, re-lock via `asep-gate.sh`, and resume Stage 7.
+
+### Independent code review
+
+After verification, follow [the report-only two-agent audit](references/code-review.md). Preserve the locked tests and keep the app monitoring choice independent.
 
 ### Phase E: Automatic Stage 8 Continuous Triage Setup
 Once Stage 7 passes `asep-gate.sh verify`:

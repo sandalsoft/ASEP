@@ -338,3 +338,7 @@ Setup reports whether user defaults cover six months. Run `python3 ~/.asep/scrip
 ### Skill regression cases
 
 Run `python3 ~/.asep/scripts/skill_evals.py` for local repair patterns. Two independent runs qualify a candidate. For older sessions export only verified managed repair events to private JSONL with fields `source` (asep.repair.v1), `project` (original project root), `run`, `case`, `attempt` and `action`. Import with `--import-events PATH`. Unmarked lines are skipped. Raw chat logs are never crawled. Use `--score PATH` on a JSON array of observed per-case sequences such as `[["failed","failed","failed","escalated"]]`. A failing score exits nonzero. This scores observed actions, it does not run a model.
+
+### Code quality
+
+The [two-agent audit](skills/asep-orchestrator/references/code-review.md) is advisory. Run `python3 ~/.asep/scripts/code_audit.py .` for Python leads. The finder covers other languages manually and a second reviewer challenges each finding. Only the existing UI checks block verification.
