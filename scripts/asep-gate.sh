@@ -14,8 +14,8 @@ set -euo pipefail
 #   ./scripts/asep-gate.sh unlock --reason "<ticket-or-pr-id>" [--project <dir>]
 #   ./scripts/asep-gate.sh status            [--project <dir>]
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCRIPT_PATH="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
+SCRIPT_PATH="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(dirname "$SCRIPT_PATH")"
 UI_AUDIT_SCRIPT="${SCRIPT_DIR}/asep-ui-audit.py"
 
 if [[ $# -lt 1 ]]; then
@@ -272,7 +272,9 @@ elif action == "verify":
 
     print(f"[PASS] Clean-room integrity verified ({len(expected_files)} locked file(s) match SHA-256 manifest).")
 
-    if not skip_ui_audit and Path(ui_audit_script).is_file():
+    if not skip_ui_audit:
+        if not Path(ui_audit_script).is_file():
+            sys.exit("Required UI scanner missing")
         cmd = [sys.executable, ui_audit_script, "--project", str(project)]
         if strict_ui:
             cmd.append("--strict")

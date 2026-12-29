@@ -139,6 +139,7 @@ def smoke_test_automation(errors: list) -> None:
                     fail(f"asep-ui-audit.py missed expected UI smell rule(s): {sorted(missing_rules)}", errors)
 
             # Ensure `asep-gate.sh verify` ALSO blocks Stage 7 when UI smells are present
+            bad_ui = slop_tsx.read_text()
             gate_slop_res = subprocess.run([str(GATE_SCRIPT), "verify", "--project", str(proj)], capture_output=True)
             if gate_slop_res.returncode == 0:
                 fail("asep-gate.sh verify failed to block Stage 7 when UI smells existed in src/.", errors)
@@ -259,6 +260,7 @@ def smoke_test_automation(errors: list) -> None:
                 )
 
                 env = dict(**os.environ)
+                env["ASEP_BIN_DIR"] = str(fake_home / ".local/bin")
                 env["HOME"] = str(fake_home)
                 env["ASEP_HOME"] = str(fake_home / ".asep")
                 env["ASEP_REPO_URL"] = str(upstream)
@@ -299,6 +301,33 @@ def smoke_test_automation(errors: list) -> None:
                 for bin_name in ("asep-gate", "asep-triage", "asep-ui-audit", "asep-approve"):
                     if not (fake_home / ".local" / "bin" / bin_name).is_symlink():
                         fail(f"install.sh failed to symlink {bin_name} into ~/.local/bin.", errors)
+
+                command = [str(fake_home / ".local/bin/asep-gate"), "verify", "--project", str(proj)]
+                subprocess.run([str(GATE_SCRIPT), "lock-verification", "--project", str(proj)], check=True, capture_output=True)
+                try:
+                    subprocess.run(command, check=True, capture_output=True)
+                    slop_tsx.write_text(bad_ui)
+                    if subprocess.run(command, capture_output=True).returncode == 0:
+                        fail("Installed gate skipped UI audit", errors)
+                    slop_tsx.write_text("export const app = 1")
+                    scanner = fake_home / ".asep/scripts/asep-ui-audit.py"
+                    scanner.rename(scanner.with_suffix(".hidden"))
+                    if subprocess.run(command, capture_output=True).returncode == 0:
+                        fail("Missing scanner allowed verification", errors)
+                    scanner.with_suffix(".hidden").rename(scanner)
+                finally:
+                    subprocess.run([str(GATE_SCRIPT), "unlock", "--project", str(proj), "--reason", "smoke"], check=True, capture_output=True)
+                subprocess.run(["git", "commit", "--allow-empty", "-qm", "upgrade"], cwd=upstream, check=True)
+                upgrade = ["/bin/sh", str(install_script), "--no-approve"]
+                subprocess.run(upgrade, env=env, check=True, capture_output=True)
+                latest = subprocess.check_output(["git","rev-parse","--short","HEAD"], cwd=upstream, text=True).strip()
+                stamp = (claude_skill_dir / ".asep-managed").read_text()
+                if f"commit: {latest}" not in stamp or f"skill_commit: {commit_1}" not in stamp:
+                    fail("Incorrect upgrade metadata", errors)
+                with (fake_home / ".asep/README.md").open("a") as dirty:
+                    dirty.write("local")
+                if subprocess.run(upgrade, env=env, capture_output=True).returncode == 0:
+                    fail("Installed an unverified dirty checkout", errors)
 
                 claude_cfg = json.loads((fake_home / ".claude" / "settings.json").read_text(encoding="utf-8"))
                 claude_allow = claude_cfg.get("permissions", {}).get("allow", [])
