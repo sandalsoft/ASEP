@@ -330,3 +330,7 @@ Run `python3 scripts/validate-skills.py` locally. Submit a PR against `master`. 
 ### Session retention
 
 Setup reports whether user defaults cover six months. Run `python3 ~/.asep/scripts/history.py --ask` to review changes. Claude Code and Gemini CLI can extend supported settings to 184 days. Each edit requires a separate yes and creates a private backup of existing settings. A cap can expire records earlier. Other tools, ambiguous formats and policy overrides remain unverified. General preapproval never authorizes history changes.
+
+### Local agent measurements
+
+`python3 ~/.asep/scripts/runs.py report` aggregates recorded ASEP runs across projects on this account. Supply a run ID to narrow the report. The private journal lives under `~/.asep-state`. Peak bytes are the OS child high-water mark, not total machine RAM. Waits overlap across workers. Elapsed wait is the union of observed intervals, not a claim that every wait delayed delivery. See [run commands](skills/asep-orchestrator/SKILL.md).

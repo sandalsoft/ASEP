@@ -4,7 +4,7 @@ description: End-to-end Autonomous Software Engineering Protocol (ASEP) orchestr
 license: MIT
 metadata:
   framework: ASEP
-  version: "1.3.0"
+  version: "1.4.0"
   stages: "1,2,3,4,5,6A,6B,7,8"
   reasoning_effort: high
   role: orchestrator
@@ -84,3 +84,13 @@ Once Stage 7 passes `asep-gate.sh verify`:
    python3 <asep_root>/scripts/asep-triage.py --watch --project . --daemon
    ```
    From that point onward, runtime anomalies, latency regressions, and CVE feeds are triaged automatically under the 3-Tier Blast-Radius Ceiling (`telemetry-triager` + `constraint-auditor`).
+
+### Local evidence for every ASEP-managed session
+
+At entry run `python3 <asep_root>/scripts/runs.py start` and retain the returned run ID across tracks. Use the same project root and a separate opaque worker ID for each concurrent worker. Keep the ID on resumption. Use these subcommands of that script:
+
+- `tool RUN WORKER build COMMAND [ARGS...]` wraps a foreground command. Classify as build, test, lint, install, agent, network or other. Use `tool --background` for asynchronous work. Preserve tool permissions, working directory and exit status. Never wrap restricted commands to bypass approval. Mark unobservable calls as gaps.
+- `repair RUN CASE ATTEMPT ACTION` records the same case ID and increasing attempt number for each repair. Record failed, passed, escalated, retry or weakened. Never log source text or credentials.
+- `report RUN` shows overlapping wait time and peak child memory. Compare with elapsed build time and identify waits on the completion path from track dependencies. Record unsupported worker memory as unknown. No cross-project history goes to a test author.
+
+Use the verified ASEP install root (default `~/.asep`) for scripts when skills were copied. Agent evidence is independent of app monitoring.
