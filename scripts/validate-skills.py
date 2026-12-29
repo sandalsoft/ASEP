@@ -422,6 +422,9 @@ def validate():
             print(f"  [PASS] {skill_name}: frontmatter valid, {len(ref_files)} reference(s), {len(case_ids)} test case(s) {case_ids}.")
 
     smoke_test_automation(errors)
+    flags = ["-S"] if sys.flags.no_site else []
+    if subprocess.run([sys.executable, *flags, "-B", "-m", "unittest", "discover", "-s", "tests"], cwd=REPO_ROOT).returncode:
+        fail("Repository regression tests failed.", errors)
 
     if errors:
         print(f"\nValidation FAILED with {len(errors)} error(s).")

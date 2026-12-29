@@ -323,3 +323,6 @@ Run the built-in zero-dependency validation suite to verify frontmatter, directo
 ```bash
 python3 scripts/validate-skills.py
 ```
+## Publishing ASEP
+
+Run `python3 scripts/validate-skills.py` locally. Submit a PR against `master`. GitHub Actions runs validation with PyYAML and again without site packages. Agents may merge their own eligible fixes after the current checks succeed and review feedback is resolved. Follow [maintainer instructions](AGENTS.md) to sync after merge.

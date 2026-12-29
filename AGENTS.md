@@ -6,7 +6,7 @@ Whenever any change is made to this repository, execute the following steps atom
 
 1. **Validate:** Run `python3 scripts/validate-skills.py` and confirm all checks and smoke tests pass.
 2. **Commit:** Stage and commit the changes to git with a clear commit message.
-3. **Push:** Push to `origin master` (`git push origin master`) when pushing is enabled so `install.sh` on this and other machines/projects can pull the updated commit immediately.
+3. **Publish through a PR.** Push a topic branch and open a PR targeting master. Address review feedback. Agents may merge their own eligible fixes only after current ASEP validation succeeds on the up-to-date candidate. Match the checked head SHA when merging. Never bypass protection. Sync local master after merging.
 4. **Update Installed Skills:**
    - If working in a separate clone, run `sh ./install.sh --no-approve` so `~/.asep`, `~/.local/bin`, and all detected local CLI/IDE skill directories stay synced.
    - If editing `~/.asep` directly, run `./scripts/link-skills.sh --copy`.
