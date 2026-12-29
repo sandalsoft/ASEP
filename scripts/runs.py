@@ -29,12 +29,12 @@ def connect():
     return db
 
 
-def record(db, run, case, attempt, action, **metrics):
+def record(db, run, case, attempt, action, *, project_key=None, source_version=None, **metrics):
     root = Path(__file__).resolve().parents[1]
     skill = (root / "skills/asep-orchestrator/SKILL.md").read_text()
     version = re.search(r'(?m)^  version: "([^"]+)"', skill)[1]
-    event = dict(project=token(Path.cwd()), run=token(run), case=token(case),
-                 attempt=attempt, action=action, version=version, at=time.time(), **metrics)
+    event = dict(project=token(project_key or Path.cwd()), run=token(run), case=token(case),
+                 attempt=attempt, action=action, version=source_version or version, at=time.time(), **metrics)
     key = token((event["project"], event["run"], event["case"], attempt, action))
     with db:
         db.execute("INSERT OR IGNORE INTO events VALUES (?,?)", (key, json.dumps(event)))

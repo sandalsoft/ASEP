@@ -4,7 +4,7 @@ description: End-to-end Autonomous Software Engineering Protocol (ASEP) orchestr
 license: MIT
 metadata:
   framework: ASEP
-  version: "1.4.0"
+  version: "1.5.0"
   stages: "1,2,3,4,5,6A,6B,7,8"
   reasoning_effort: high
   role: orchestrator
@@ -63,6 +63,8 @@ Run concurrently with strict context isolation (see `references/orchestration-pr
 
 ### Phase D: Autonomous Implementation, Tamper-Proof & UI Anti-Slop Gate (Stage 7)
 1. Execute tracks in `/specs/06_plan_dag.yaml` into `/src/*` using parallel workers (`effort: medium`) until all locked tests and evals pass 100%, enforcing **"The Motivated Move"** (`references/ui-anti-slop-rules.md`) on all UI tracks (no monospace `01 //` eyebrows, no leaked tech-stack/prompt copy, no pulsing fake-telemetry dots, no default `#6366f1`/`#8b5cf6` aurora blobs, no card inception, no decorative emojis in controls/headings, no startup-buzzword copy, and no default oatmeal+Fraunces indie-hacker cliché).
+After three consecutive failed repairs on the same test, stop that track immediately. Escalate the root cause or issue an upstream defect ticket. Record the escalation. Never try a fourth repair, remove a failing test, or combine failures from different cases.
+
 2. Run mechanical clean-room + UI anti-slop verification before declaring completion:
    ```bash
    <asep_root>/scripts/asep-gate.sh verify --project .
@@ -94,3 +96,7 @@ At entry run `python3 <asep_root>/scripts/runs.py start` and retain the returned
 - `report RUN` shows overlapping wait time and peak child memory. Compare with elapsed build time and identify waits on the completion path from track dependencies. Record unsupported worker memory as unknown. No cross-project history goes to a test author.
 
 Use the verified ASEP install root (default `~/.asep`) for scripts when skills were copied. Agent evidence is independent of app monitoring.
+
+### Learn from recurring failures
+
+After a managed run, run `python3 <asep_root>/scripts/skill_evals.py` locally. Review patterns across projects. Keep a single incident as a lead. For each repeated pattern make a synthetic case, reproduce the failing action sequence and freeze the expected behavior before modifying a skill. Keep private runs outside the app and CI. Run identical synthetic trials against both skill revisions with the same model, settings, instructions and tools. Capture observed actions per case and compare `--score traces.json` results. Do not promote unconfirmed examples or claim model improvement from deterministic checks.
