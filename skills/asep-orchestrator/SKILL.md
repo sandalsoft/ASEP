@@ -4,7 +4,7 @@ description: End-to-end Autonomous Software Engineering Protocol (ASEP) orchestr
 license: MIT
 metadata:
   framework: ASEP
-  version: "1.8.0"
+  version: "1.9.0"
   stages: "1,2,3,4,5,6A,6B,7,8"
   reasoning_effort: high
   role: orchestrator
@@ -17,6 +17,14 @@ Turn any raw software request—even a single sentence like *"Build me an app th
 
 ## Trigger & Activation
 Activate automatically whenever a user asks to build, design, or evolve an application or feature in an ASEP-enabled workspace, even if no skill names or stack preferences are mentioned.
+
+## Existing apps
+
+Before writing anything, inspect project instructions, current edits and staging, active Git hooks and the documented native build and test commands. Run `asep-gate status --project .`. Preserve owner files, modes, hooks, configuration and existing tests. If a prior lock is missing, inactive or inconsistent, stop and review its history. Keep managed locks in their original mode.
+
+For a first adoption, use an isolated copy of the trusted starting tree, including relevant local work. Establish native results before editing. Pass `--preserve` on both lock commands, even in a newly initialized repository. Snapshot existing protected files before handing work to implementation workers. Keep a trusted copy of the final lock outside their write access and compare it before verification. Never re-lock a worker's changes to make verification pass. If the project uses other test paths, verify them independently. Report gaps and withhold completion if the starting state or required checks cannot be established.
+
+Run the project's native checks again and report their actual outcomes separately from integrity and UI. Require direct verification when Git enforcement is unconfirmed. Disclose that gap and leave hook integration to the owner. Leave preexisting UI findings visible and block new violations. Honor stricter local rules with `--strict-ui`. Review intentional removals or renames that change scan coverage before accepting a new baseline.
 
 ## End-to-End Stage Sequencing
 
@@ -48,7 +56,7 @@ Activate automatically whenever a user asks to build, design, or evolve an appli
    ```bash
    <asep_root>/scripts/asep-gate.sh lock-contracts --project .
    ```
-   This records SHA-256 hashes in `.asep/lock.json`, applies `chmod -R a-w contracts/`, and installs the git `pre-commit` tamper guard.
+   This records SHA-256 hashes in `.asep/lock.json`. Managed mode also removes write permissions and installs a guard only in an available, empty local hook slot. For first adoption follow the preservation instructions above.
 
 ### Phase C: Blinded Cross-Vendor Split & Verification Lock (Stages 6A & 6B)
 Run concurrently with strict context isolation (see `references/orchestration-protocol.md`):
@@ -69,7 +77,7 @@ After three consecutive failed repairs on the same test, stop that track immedia
    ```bash
    <asep_root>/scripts/asep-gate.sh verify --project .
    ```
-   Stage 7 **MUST FAIL** if `.asep/lock.json` reports any modified, deleted, or injected file under `contracts/`, `tests/`, or `evals/`, **OR** if `asep-ui-audit.py` (invoked automatically by `asep-gate.sh verify` whenever UI files exist) detects any blocking LLM UI code smell (`UI-SMELL-01` through `UI-SMELL-08`). Workers must strip unmotivated UI flourishes in `/src/*` and re-run `asep-gate.sh verify` until clean.
+   Stage 7 **MUST FAIL** if `.asep/lock.json` reports any modified, deleted, or injected file under `contracts/`, `tests/`, or `evals/`, **OR** if `asep-ui-audit.py` (invoked automatically by `asep-gate.sh verify` whenever UI files exist) detects a blocking LLM UI code smell under the active policy (`UI-SMELL-01` through `UI-SMELL-08`). Workers must strip unmotivated UI flourishes in `/src/*` and re-run `asep-gate.sh verify` until clean.
 
 ### Automated Circuit-Breaker Recovery (`UPSTREAM_DEFECT_TICKET`)
 If Stage 6B or Stage 7 emits an `UPSTREAM_DEFECT_TICKET`:
