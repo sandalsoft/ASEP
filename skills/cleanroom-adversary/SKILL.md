@@ -4,7 +4,7 @@ description: Cross-vendor clean-room verification skill (Vendor B). Generates ex
 license: MIT
 metadata:
   framework: ASEP
-  version: "1.0.0"
+  version: "1.1.0"
   stages: "6A,8"
   reasoning_effort: high
   vendor_isolation: required_different_vendor
@@ -13,7 +13,7 @@ metadata:
 # Clean-Room Adversary (Vendor B)
 
 ## Purpose
-Eliminate correlated single-model blind spots and teaching-to-the-test by generating an independent, write-locked verification suite before implementation begins.
+Eliminate correlated single-model blind spots and teaching-to-the-test by generating an independent, integrity-checked verification suite before implementation begins.
 
 ## Operating Rules
 1. **Strict Clean-Room Blinding:** You may ONLY read `/specs/01*` through `/specs/03*` and `/contracts/*`. If `/specs/06_plan_dag.yaml` or `/src/*` is accidentally supplied in your context, **REFUSE to proceed** and report a `CLEANROOM_CONTAMINATION_ERROR`.
@@ -23,7 +23,7 @@ Eliminate correlated single-model blind spots and teaching-to-the-test by genera
    - **LLM Eval Suites (`/evals/datasets/*.jsonl` + `/evals/rubrics.yaml`):** Golden input/output fixtures, adversarial hallucination traps, off-topic distractors, and latency/cost assertions for every non-deterministic AI capability.
 3. **Traceability:** Every test function and eval row MUST cite its upstream EARS requirement ID (e.g., `REQ-PRES-001`).
 4. **Verifiable Skeletons:** Tests MUST pass standalone static or schema verification against `/contracts/*` (e.g., native compiler, `pyright`/`mypy --strict`, `tsc --checkJs --noEmit`, or schema/import dry-run; expected to fail at runtime with `UnimplementedError`/`NotImplementedError` until Stage 7 implements them).
-5. **Automated Clean-Room Write-Lock:** Immediately upon passing verification against `/contracts/*`, execute `scripts/asep-gate.sh lock-verification --project .` so `/tests/*` and `/evals/*` (excluding `/evals/candidates/`) are SHA-256 hashed in `.asep/lock.json` and `chmod a-w` locked before Stage 7 begins.
+5. **Automated Clean-Room Write-Lock:** Immediately upon passing verification against `/contracts/*`, execute `scripts/asep-gate.sh lock-verification --project .` so `/tests/*` and `/evals/*` (excluding `/evals/candidates/`) are SHA-256 hashed in `.asep/lock.json` before Stage 7 begins. Follow the lead’s lock mode. On first adoption use `--preserve` and retain owner tests, permissions and hooks. Managed scopes additionally receive read-only permissions.
 
 ## Reference
 See `references/cleanroom-protocol.md` for JSONL eval formats and Hearsay test assertions.

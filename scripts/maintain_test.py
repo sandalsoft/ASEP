@@ -51,7 +51,11 @@ def prepare(path, case):
     manifest = json.loads(original)
     before, after = selection(path, case)
     require(manifest["files"].get(str(path)) == digest(before), "Not a locked test")
-    require(not path.stat().st_mode & 0o222, "Expected read-only test")
+    if manifest.get("mode") == "preserve":
+        require(stat.S_IMODE(path.stat().st_mode) == manifest["modes"].get(str(path)),
+                "Test permissions differ from the recorded mode")
+    else:
+        require(not path.stat().st_mode & 0o222, "Expected read-only test")
     manifest["files"][str(path)] = digest(after)
     updated = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
     fingerprint = digest(json.dumps([digest(original), str(path), case, digest(after)]).encode())

@@ -25,6 +25,8 @@ Escape hatch for intentional brand choices:
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+import hashlib
 import json
 import os
 import re
@@ -270,10 +272,7 @@ def load_spec_allowances(project: Path) -> SpecAllowances:
     combined = ""
     for sp in spec_candidates:
         if sp.is_file():
-            try:
-                combined += "\n" + sp.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                pass
+            combined += "\n" + sp.read_text(encoding="utf-8", errors="replace")
 
     if combined:
         for m in re.finditer(r"asep-ui-allow:\s*(UI-SMELL-\d{2})", combined, re.IGNORECASE):
@@ -344,10 +343,7 @@ def discover_ui_files(project: Path, scan_roots: Optional[Sequence[str]] = None)
             return
         if ext in CONDITIONAL_UI_EXTENSIONS:
             rel_parts = {part.lower() for part in fpath.relative_to(project).parts[:-1]}
-            try:
-                head = fpath.read_text(encoding="utf-8", errors="replace")[:8192]
-            except OSError:
-                return
+            head = fpath.read_text(encoding="utf-8", errors="replace")[:8192]
             if (rel_parts & UI_DIR_NAMES) or UI_FRAMEWORK_IMPORT_RE.search(head):
                 seen.add(resolved)
                 discovered.append(fpath)
@@ -356,11 +352,14 @@ def discover_ui_files(project: Path, scan_roots: Optional[Sequence[str]] = None)
     if not scan_roots and (project / "index.html").is_file():
         consider_file(project / "index.html")
 
+    def scan_error(error):
+        raise error
+
     for root in roots:
         if root.is_file():
             consider_file(root)
             continue
-        for dirpath, dirnames, filenames in os.walk(root):
+        for dirpath, dirnames, filenames in os.walk(root, onerror=scan_error):
             dirnames[:] = sorted(
                 d for d in dirnames if d not in EXCLUDED_DIRS and not d.startswith(".")
             )
@@ -392,6 +391,7 @@ def scan_file(
     fpath: Path,
     project: Path,
     allowances: SpecAllowances,
+    full_evidence: bool = False,
 ) -> Tuple[List[Finding], Dict[str, Tuple[str, int]]]:
     findings: List[Finding] = []
     indie_signals: Dict[str, Tuple[str, int]] = {}
@@ -399,10 +399,7 @@ def scan_file(
     ext = fpath.suffix.lower()
     is_style_only = ext in STYLE_ONLY_EXTENSIONS
 
-    try:
-        content = fpath.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return findings, indie_signals
+    content = fpath.read_text(encoding="utf-8", errors="replace")
 
     lines = content.splitlines()
 
@@ -418,7 +415,7 @@ def scan_file(
                 file=rel_posix,
                 line=line_idx + 1,
                 title=title,
-                evidence=evidence_str,
+                evidence=lines[line_idx].strip() if full_evidence else evidence_str,
                 remediation=remediation,
             )
         )
@@ -659,9 +656,28 @@ def audit_project(
     project: Path,
     strict_warnings: bool = False,
     scan_roots: Optional[Sequence[str]] = None,
+    *,
+    snapshot: bool = False,
+    baseline: Optional[dict] = None,
 ) -> Tuple[int, dict]:
     allowances = load_spec_allowances(project)
-    ui_files = discover_ui_files(project, scan_roots=scan_roots)
+    # Include nested packages even when a conventional top-level UI root exists.
+    comparing = snapshot or baseline is not None
+    ui_files = discover_ui_files(project, scan_roots=["."] if comparing else scan_roots)
+    if comparing:
+        # Keep the rules and scan coverage stable across the two complete scans.
+        policy = json.dumps(asdict(allowances), default=sorted, sort_keys=True)
+        record = {
+            "policy": hashlib.sha256(Path(__file__).read_bytes() + policy.encode()).hexdigest(),
+            "paths": sorted(p.relative_to(project).as_posix() for p in ui_files),
+            "findings": [],
+        }
+        if baseline is not None:
+            if record["policy"] != baseline["policy"]:
+                sys.exit("UI scanner or allowances changed. Review the baseline before continuing.")
+            missing = set(baseline["paths"]) - set(record["paths"])
+            if missing:
+                sys.exit("Lost UI scan coverage for " + ", ".join(sorted(missing)))
 
     if not ui_files:
         reason = (
@@ -677,13 +693,15 @@ def audit_project(
             "warning_count": 0,
             "findings": [],
         }
+        if snapshot:
+            summary["baseline"] = record
         return 0, summary
 
     all_findings: List[Finding] = []
     project_indie_signals: Dict[str, Tuple[str, int]] = {}
 
     for fpath in ui_files:
-        file_findings, file_signals = scan_file(fpath, project, allowances)
+        file_findings, file_signals = scan_file(fpath, project, allowances, comparing)
         all_findings.extend(file_findings)
         for k, v in file_signals.items():
             project_indie_signals.setdefault(k, v)
@@ -710,6 +728,22 @@ def audit_project(
             )
         )
 
+    existing = []
+    if comparing:
+        # Ignore line numbers. Consume each prior occurrence at most once.
+        prior = Counter(baseline["findings"] if baseline is not None else [])
+        current = []
+        for finding in all_findings:
+            identity = [finding.file, finding.rule_id, finding.severity, finding.title, finding.evidence]
+            key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+            record["findings"].append(key)
+            if prior[key] and not strict_warnings:
+                prior[key] -= 1
+                existing.append(asdict(finding))
+            else:
+                current.append(finding)
+        all_findings = current
+
     errors = [f for f in all_findings if f.severity == "ERROR"]
     warnings = [f for f in all_findings if f.severity == "WARN"]
 
@@ -722,6 +756,10 @@ def audit_project(
         "warning_count": len(warnings),
         "findings": [asdict(f) for f in all_findings],
     }
+    if snapshot:
+        summary["baseline"] = record
+    if existing:
+        summary["existing"] = existing
     return (1 if failed else 0), summary
 
 
@@ -731,11 +769,15 @@ def format_human_report(summary: dict) -> str:
         return f"[SKIP] UI smell audit skipped ({summary['reason']})."
 
     lines: List[str] = []
+    for item in summary.get("existing", []):
+        lines.append(f"[EXISTING] {item['rule_id']} {item['file']}:{item['line']} — {item['title']}")
     scanned = summary["scanned_files"]
     err_n = summary["error_count"]
     warn_n = summary["warning_count"]
 
     if status == "PASS":
+        if lines:
+            return "\n".join(lines + [f"[PASS] No new UI findings across {scanned} UI file(s)."])
         return f"[PASS] UI anti-slop audit clean across {scanned} UI file(s) (0 smells detected)."
 
     header_tag = "[UI_SMELL_DETECTED]" if status == "FAIL" else "[UI_SMELL_WARN]"
@@ -746,7 +788,7 @@ def format_human_report(summary: dict) -> str:
         lines.append(
             f"  - [{item['severity']}] {item['rule_id']} {item['file']}:{item['line']} — {item['title']}"
         )
-        lines.append(f"      Evidence: {item['evidence']}")
+        lines.append(f"      Evidence: {snippet(item['evidence'])}")
         lines.append(f"      Fix:      {item['remediation']}")
     if status == "FAIL":
         lines.append(
